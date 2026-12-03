@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { useEffect } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/AuthContext';
@@ -13,6 +13,11 @@ import SupervisorPage from './pages/SupervisorPage';
 import UnitDetailPage from './pages/UnitDetailPage';
 import AdminPage from './pages/AdminPage';
 import Layout from './components/Layout';
+import { GuestProvider } from './context/GuestAuthContext';
+import { GuestProtectedRoute } from './components/GuestProtectedRoute';
+import GuestRegisterPage from './pages/GuestRegisterPage';
+import GuestOtpPage from './pages/GuestOtpPage';
+import GuestSurveyPage from './pages/GuestSurveyPage';
 
 function SignOut() {
   const { logout } = useAuth();
@@ -30,6 +35,18 @@ function SurveyRoute() {
 }
 
 const router = createBrowserRouter([
+  {
+    path: '/guest',
+    element: <GuestProvider><Outlet /></GuestProvider>,
+    children: [
+      { path: 'register', element: <GuestRegisterPage /> },
+      { path: 'verify', element: <GuestOtpPage /> },
+      {
+        path: 'survey',
+        element: <GuestProtectedRoute><GuestSurveyPage /></GuestProtectedRoute>,
+      },
+    ],
+  },
   { path: '/login', element: <LoginPage /> },
   { path: '/sign-out', element: <SignOut /> },
   {

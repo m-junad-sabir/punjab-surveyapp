@@ -1,4 +1,5 @@
-# How to Run the Punjab Industrial Survey App
+Set-Location .\frontend
+npm run dev# How to Run the Punjab Industrial Survey App
 
 This guide explains how to set up and run the application on a new Windows computer. The app has three parts:
 
@@ -105,7 +106,7 @@ SQL execution and stop on the first SQL error. No arguments show help only;
 `/plan` prints the exact sequence without connecting to PostgreSQL.
 
 Fresh setup enables required extensions, loads the schema/base seed,
-then reference seeds/updates and implemented migrations 01-05 and 07-16. Existing
+then reference seeds/updates and implemented migrations 01-05 and 07-19. Existing
 database migration requires an active form version 3 or newer. Back up before:
 
 ```powershell
@@ -153,7 +154,59 @@ psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_13_
 psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_14_photo_accuracy_250m.sql
 psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_15_section_i_j_gates.sql
 psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_16_section_k_gates.sql
+psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_17_guest_access.sql
+psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_18_guest_data.sql
+psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_19_guest_refresh_tokens.sql
 ```
+
+Migrations 17-19 create separate organizations, respondents, form assignments,
+invitations, devices, sessions, guest submissions, answers, and append-only
+`audit_logs`; the existing singular `audit_log` is unchanged. Existing
+`survey_forms` and `survey_questions` catalogs are reused with their integer IDs.
+The guest tables and audit log use UUID primary keys; the audit log also has an
+internal identity sequence to preserve hash-chain ordering.
+
+Migration 17 creates `guest_audit_writer` as a NOLOGIN role. After creating or
+selecting the backend's non-superuser, non-owner PostgreSQL runtime role, grant
+only the required audit access (the script rejects table owners and inherited
+UPDATE/DELETE/TRUNCATE access):
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -v app_role=your_runtime_role -d punjab_industrial_survey -f database\revoke_guest_audit_permissions.sql
+```
+
+Do not run the backend as a PostgreSQL superuser or table owner. Verify migrations
+17-19 with:
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\verify_guest_access.sql
+```
+
+Migration 18 backfills organizations from existing respondent organization codes.
+If an `organizations` table already exists, it must have UUID `id`, unique
+`org_code`, `name`, `is_active`, and `created_at`; matching organization records
+must exist before migration. Migration 18 also rebuilds the audit hash chain for
+its expanded canonical row data while holding an exclusive lock on `audit_logs`;
+schedule it during a maintenance window.
+
+Migration 19 stores hashes of current and previously used refresh tokens in
+`guest_refresh_tokens`; no raw refresh tokens are persisted. Apply it before
+enabling refresh-token redemption or rotation. Session creation must insert the
+initial token hash into both `guest_sessions` and `guest_refresh_tokens` in the
+same transaction.
+
+Rollbacks are explicit and refuse to discard populated guest or audit data. Run
+migration 19 rollback, then migration 18 rollback, then migration 17 rollback:
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_19_guest_refresh_tokens_rollback.sql
+psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_18_guest_data_rollback.sql
+psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_17_guest_access_rollback.sql
+```
+
+The migration prepares device public-key thumbprints for cryptographic binding;
+guest endpoints and request-proof validation are implemented in later phases.
+Do not grant guest access to existing staff routes.
 
 These examples use your psql PG environment; adjust it for the target server.
 Review migration 02's role report; it does not automatically correct users.

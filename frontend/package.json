@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "dev:self-register": "vite --config self-register/vite.config.ts",
+    "build:self-register": "vite build --config self-register/vite.config.ts",
+    "typecheck:self-register": "tsc --noEmit -p tsconfig.self-register.json",
     "test": "node --test",
     "preview": "vite preview"
   },

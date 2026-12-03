@@ -92,8 +92,16 @@ call :run migration_15_section_i_j_gates.sql
 if errorlevel 1 goto failed
 call :run migration_16_section_k_gates.sql
 if errorlevel 1 goto failed
+call :run migration_17_guest_access.sql
+if errorlevel 1 goto failed
+call :run migration_18_guest_data.sql
+if errorlevel 1 goto failed
+call :run migration_19_guest_refresh_tokens.sql
+if errorlevel 1 goto failed
 echo Setup completed. Phase 5 is deferred; no migration_06 script was executed.
 echo Review the role audit above. Existing account roles are never reassigned automatically.
+echo Migrations 17-19 create guest schema tables and guest_audit_writer as a NOLOGIN role.
+echo Grant audit permissions to the non-superuser runtime role using database\revoke_guest_audit_permissions.sql.
 echo Fresh installs need an administrator account provisioned separately; see README.md.
 echo Reload the application online to download the latest questionnaire.
 exit /b 0
@@ -134,6 +142,12 @@ echo migration_13_section_h_energy_and_gates.sql
 echo migration_14_photo_accuracy_250m.sql
 echo migration_15_section_i_j_gates.sql
 echo migration_16_section_k_gates.sql
+echo migration_17_guest_access.sql
+echo migration_18_guest_data.sql
+echo migration_19_guest_refresh_tokens.sql
+echo Guest audit grant role: guest_audit_writer [NOLOGIN; INSERT/SELECT on audit_logs]
+echo revoke_guest_audit_permissions.sql [apply separately with -v app_role=runtime_role]
+echo Rollbacks: migration_19_guest_refresh_tokens_rollback.sql, then migrations 18 and 17 rollback
 echo Phase 5 / migration_06 and legacy cleanup/reset scripts are excluded.
 exit /b 0
 

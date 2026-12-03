@@ -1934,6 +1934,39 @@ function QuestionField({
   }
 }
 
+export function GuestQuestionInput({
+  question,
+  value,
+  onChange,
+  references,
+  industryTypeId,
+  energyGenerationRows,
+}: {
+  question: SurveyQuestion;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  references: Record<string, QuestionOption[]>;
+  industryTypeId: number | null;
+  energyGenerationRows: unknown[];
+}) {
+  if (question.answer_type === 'PHOTO') {
+    return <p>Photo evidence is not available on the guest survey.</p>;
+  }
+  return (
+    <QuestionField
+      q={question}
+      value={value}
+      onChange={onChange}
+      references={references}
+      responseId=""
+      ownerId=""
+      unitName="Guest respondent"
+      industryTypeId={industryTypeId}
+      energyGenerationRows={energyGenerationRows}
+    />
+  );
+}
+
 // Horizontal section navigator: each button shows the section code and completion state.
 function SectionStrip({
   sections, current, statusForSection, onClick,

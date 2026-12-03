@@ -13,7 +13,9 @@ frontend/.env.*
 
 # Build outputs
 backend/dist/
+backend/dist-self-register/
 frontend/dist/
+frontend/dist-self-register/
 frontend/build/
 backend/coverage/
 coverage/

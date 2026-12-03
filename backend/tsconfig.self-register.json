@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist-self-register",
+    "incremental": false,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": ["src/self-register/**/*.ts"],
+  "exclude": ["node_modules", "dist", "dist-self-register", "**/*spec.ts"]
+}

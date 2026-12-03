@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client"]
+  },
+  "include": [
+    "self-register/**/*.ts",
+    "self-register/**/*.tsx",
+    "src/pages/SurveyPage.tsx",
+    "src/lib/**/*.ts",
+    "src/types/**/*.ts",
+    "src/context/**/*.tsx",
+    "src/lib/api.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "dist-self-register",
+    "self-register/vite.config.ts"
+  ]
+}

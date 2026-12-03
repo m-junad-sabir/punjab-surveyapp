@@ -21,16 +21,39 @@ const response_choice_entity_1 = require("./dal/entities/response-choice.entity"
 const industrial_unit_entity_1 = require("./dal/entities/industrial-unit.entity");
 const duplicate_flag_entity_1 = require("./dal/entities/duplicate-flag.entity");
 const lookup_value_entity_1 = require("./dal/entities/lookup-value.entity");
+const organization_entity_1 = require("./dal/entities/organization.entity");
+const respondent_entity_1 = require("./dal/entities/respondent.entity");
+const form_assignment_entity_1 = require("./dal/entities/form-assignment.entity");
+const guest_invitation_entity_1 = require("./dal/entities/guest-invitation.entity");
+const guest_device_entity_1 = require("./dal/entities/guest-device.entity");
+const guest_session_entity_1 = require("./dal/entities/guest-session.entity");
+const guest_audit_log_entity_1 = require("./dal/entities/guest-audit-log.entity");
+const guest_refresh_token_entity_1 = require("./dal/entities/guest-refresh-token.entity");
+const guest_submission_entity_1 = require("./dal/entities/guest-submission.entity");
+const guest_answer_entity_1 = require("./dal/entities/guest-answer.entity");
+const guest_otp_challenge_entity_1 = require("./dal/entities/guest-otp-challenge.entity");
 const auth_service_1 = require("./bll/services/auth.service");
 const survey_form_service_1 = require("./bll/services/survey-form.service");
 const sync_service_1 = require("./bll/services/sync.service");
 const industrial_unit_service_1 = require("./bll/services/industrial-unit.service");
 const photo_service_1 = require("./bll/services/photo.service");
 const photo_storage_service_1 = require("./bll/services/photo-storage.service");
+const token_service_1 = require("./bll/services/token.service");
+const audit_service_1 = require("./bll/services/audit.service");
+const otp_service_1 = require("./bll/services/otp.service");
+const email_service_1 = require("./bll/services/email.service");
+const guest_rate_limit_service_1 = require("./bll/services/guest-rate-limit.service");
+const guest_auth_service_1 = require("./bll/services/guest-auth.service");
+const guest_survey_service_1 = require("./bll/services/guest-survey.service");
 const auth_controller_1 = require("./controllers/auth.controller");
 const survey_form_controller_1 = require("./controllers/survey-form.controller");
 const sync_controller_1 = require("./controllers/sync.controller");
 const industrial_unit_controller_1 = require("./controllers/industrial-unit.controller");
+const guest_auth_controller_1 = require("./controllers/guest-auth.controller");
+const guest_survey_controller_1 = require("./controllers/guest-survey.controller");
+const guest_auth_guard_1 = require("./common/guards/guest-auth.guard");
+const guest_rate_limit_guard_1 = require("./common/guards/guest-rate-limit.guard");
+const guest_exception_filter_1 = require("./common/filters/guest-exception.filter");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -49,6 +72,17 @@ exports.AppModule = AppModule = __decorate([
                 industrial_unit_entity_1.IndustrialUnit,
                 duplicate_flag_entity_1.DuplicateFlag,
                 lookup_value_entity_1.LookupValue,
+                organization_entity_1.Organization,
+                respondent_entity_1.Respondent,
+                form_assignment_entity_1.FormAssignment,
+                guest_invitation_entity_1.GuestInvitation,
+                guest_device_entity_1.GuestDevice,
+                guest_session_entity_1.GuestSession,
+                guest_audit_log_entity_1.GuestAuditLog,
+                guest_refresh_token_entity_1.GuestRefreshToken,
+                guest_submission_entity_1.GuestSubmission,
+                guest_answer_entity_1.GuestAnswer,
+                guest_otp_challenge_entity_1.GuestOtpChallenge,
             ]),
             jwt_1.JwtModule.registerAsync({
                 useFactory: () => ({
@@ -63,6 +97,8 @@ exports.AppModule = AppModule = __decorate([
             sync_controller_1.SyncController,
             sync_controller_1.AttachmentController,
             industrial_unit_controller_1.IndustrialUnitController,
+            guest_auth_controller_1.GuestAuthController,
+            guest_survey_controller_1.GuestSurveyController,
         ],
         providers: [
             auth_service_1.AuthService,
@@ -71,6 +107,16 @@ exports.AppModule = AppModule = __decorate([
             industrial_unit_service_1.IndustrialUnitService,
             photo_service_1.PhotoService,
             photo_storage_service_1.PhotoStorageService,
+            audit_service_1.AuditService,
+            token_service_1.TokenService,
+            otp_service_1.OtpService,
+            email_service_1.EmailService,
+            guest_rate_limit_service_1.GuestRateLimitService,
+            guest_auth_service_1.GuestAuthService,
+            guest_survey_service_1.GuestSurveyService,
+            guest_auth_guard_1.GuestAuthGuard,
+            guest_rate_limit_guard_1.GuestRateLimitGuard,
+            guest_exception_filter_1.GuestExceptionFilter,
         ],
     })
 ], AppModule);
