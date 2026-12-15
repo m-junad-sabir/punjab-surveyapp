@@ -53,7 +53,48 @@ For a local restored PostgreSQL database, leave `DATABASE_URL` unset/commented s
 API uses `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_DATABASE`. Do not
 copy production credentials into a local configuration or commit `.env`.
 
-## 2. Configure backend secrets and email
+## 2. Apply respondent encryption migration and backfill
+
+After confirming migration 20 is applied, apply migration 22:
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -d your-restored-database -f database\migration_22_field_encryption.sql
+```
+
+Generate two independent 32-byte random keys, for example by running this command
+twice from PowerShell:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Store them securely in `backend/.env` as `DATA_ENCRYPTION_KEY` and
+`BLIND_INDEX_KEY`. After setting the database connection and keys, run the backfill
+once during a maintenance window with registration writes stopped, before deploying
+code that writes encrypted values:
+
+```powershell
+cd backend
+npm run backfill:respondent-encryption
+```
+
+The script fills only missing encrypted values and hashes in one transaction, can be
+rerun safely, and does not remove or alter the plaintext columns. It does not print
+contact values or encryption keys.
+
+After deploying the hash-based registration writer, apply migration 23 to remove the
+legacy plaintext indexes. It refuses to run until all non-null plaintext values have
+their encrypted values and hashes. The plaintext columns remain in the database.
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -d your-restored-database -f database\migration_23_respondent_hash_indexes.sql
+```
+
+To roll back the index change, apply `migration_23_respondent_hash_indexes_rollback.sql`
+first. Migration 22 rollback then refuses to discard encrypted-only contact values;
+restore corresponding plaintext values before attempting it.
+
+## 3. Configure backend secrets and email
 
 Add these values to `backend/.env`. Use separate random secrets, at least 32 bytes
 each; do not reuse the staff `JWT_SECRET`.
@@ -61,6 +102,8 @@ each; do not reuse the staff `JWT_SECRET`.
 ```dotenv
 GUEST_JWT_SECRET=replace-with-a-random-secret-at-least-32-bytes
 OTP_HMAC_SECRET=replace-with-a-different-random-secret-at-least-32-bytes
+DATA_ENCRYPTION_KEY=replace-with-64-hex-characters
+BLIND_INDEX_KEY=replace-with-a-different-64-hex-characters
 SELF_REGISTER_PORT=3003
 SELF_REGISTER_CORS_ORIGIN=http://127.0.0.1:5174
 SELF_REGISTER_LOCAL_DEMO_SKIP_OTP=true
@@ -85,7 +128,7 @@ To support repeated localhost testing, demo mode allows up to 20 registration at
 per email per hour and 50 per email per day; the per-IP hourly limit remains 20. Normal
 email-OTP mode keeps the stricter five-per-email hourly and daily limits.
 
-## 3. Start the API
+## 4. Start the API
 
 In a terminal:
 
@@ -104,7 +147,7 @@ cd backend
 npm run start:self-register
 ```
 
-## 4. Start the registration and survey page
+## 5. Start the registration and survey page
 
 In another terminal:
 

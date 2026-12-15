@@ -62,6 +62,8 @@ DB_USERNAME=postgres
 DB_PASSWORD=REPLACE_WITH_YOUR_LOCAL_POSTGRES_PASSWORD
 DB_DATABASE=punjab_industrial_survey
 JWT_SECRET=REPLACE_WITH_A_LONG_RANDOM_LOCAL_SECRET
+DATA_ENCRYPTION_KEY=REPLACE_WITH_64_HEX_CHARACTERS
+BLIND_INDEX_KEY=REPLACE_WITH_A_DIFFERENT_64_HEX_CHARACTERS
 CORS_ORIGIN=http://localhost:5173
 STORAGE_DRIVER=local
 STORAGE_LOCAL_DIR=./uploads
@@ -75,6 +77,10 @@ ignores all `DB_*` values. For local PostgreSQL, unset `DATABASE_URL` both in th
 shell environment and in `.env`. For Neon, use its URL and TLS settings instead;
 no local PostgreSQL service is required. Existing process environment variables
 take precedence over `.env`, so restart after configuration changes.
+
+`DATA_ENCRYPTION_KEY` and `BLIND_INDEX_KEY` must each be 64 hexadecimal characters.
+Generate independent values with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+and store them securely; both are required for backend startup.
 
 For local frontend development, leave `VITE_API_BASE_URL` unset to use Vite's
 `/api` proxy on port 3002. Never put private credentials in `VITE_*` variables.
@@ -206,7 +212,7 @@ psql -X -v ON_ERROR_STOP=1 -d punjab_industrial_survey -f database\migration_17_
 
 The migration prepares device public-key thumbprints for cryptographic binding;
 guest endpoints and request-proof validation are implemented in later phases.
-Do not grant guest access to existing staff routes.
+Do not grant guest access to existing staff routes. 
 
 These examples use your psql PG environment; adjust it for the target server.
 Review migration 02's role report; it does not automatically correct users.

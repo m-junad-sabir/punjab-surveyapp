@@ -3,8 +3,11 @@ import { Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { isLocalDemoOtpSkipEnabled } from "./local-demo-mode";
 import { SelfRegisterModule } from "./self-register.module";
+import { validateFieldCryptoKeys } from "../utils/fieldCrypto";
 
 async function bootstrap(): Promise<void> {
+  validateFieldCryptoKeys();
+
   const localDemoOtpSkip = isLocalDemoOtpSkipEnabled();
   const guestSecret = process.env.GUEST_JWT_SECRET ?? "";
   const otpSecret = process.env.OTP_HMAC_SECRET ?? "";

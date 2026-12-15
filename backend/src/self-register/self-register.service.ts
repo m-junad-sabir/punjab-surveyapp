@@ -27,6 +27,7 @@ import {
 } from "./otp-crypto";
 import { describeSmtpFailure } from "./smtp-diagnostics";
 import { isLocalDemoOtpSkipEnabled } from "./local-demo-mode";
+import { blindIndex, encryptField } from "../utils/fieldCrypto";
 import {
   RefreshGuestTokenDto,
   SaveGuestAnswersDto,
@@ -212,12 +213,18 @@ export class SelfRegisterService {
       const respondents: Array<{ id: string; inserted: boolean }> =
         await manager.query(
           `INSERT INTO public.respondents
-             (email_normalized, phone_e164, membership_status)
-           VALUES ($1, $2, 'unverified')
-           ON CONFLICT (email_normalized)
-           DO UPDATE SET phone_e164 = EXCLUDED.phone_e164
+             (email_encrypted, email_hash, phone_encrypted, phone_hash, membership_status)
+           VALUES ($1, $2, $3, $4, 'unverified')
+           ON CONFLICT (email_hash) WHERE email_hash IS NOT NULL
+           DO UPDATE SET phone_encrypted = EXCLUDED.phone_encrypted,
+                         phone_hash = EXCLUDED.phone_hash
            RETURNING id, (xmax = 0) AS inserted`,
-          [email, phone],
+          [
+            encryptField(email),
+            blindIndex(email),
+            encryptField(phone),
+            blindIndex(phone),
+          ],
         );
       const respondent = respondents[0];
       if (!respondent) throw new Error("Respondent registration failed.");

@@ -22,8 +22,20 @@ export class Respondent {
   @Column({ type: "varchar", length: 254, nullable: true })
   email: string | null;
 
+  @Column({ type: "text", nullable: true })
+  email_encrypted: string | null;
+
+  @Column({ type: "text", nullable: true })
+  email_hash: string | null;
+
   @Column({ type: "varchar", length: 16, nullable: true })
   phone_e164: string | null;
+
+  @Column({ type: "text", nullable: true })
+  phone_encrypted: string | null;
+
+  @Column({ type: "text", nullable: true })
+  phone_hash: string | null;
 
   @Column({ type: "varchar", length: 160, nullable: true })
   business_name: string | null;

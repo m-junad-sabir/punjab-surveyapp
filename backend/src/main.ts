@@ -27,10 +27,13 @@ if (fs.existsSync(envPath)) {
 import { NestFactory }      from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { AppModule }         from './app.module';
+import { validateFieldCryptoKeys } from './utils/fieldCrypto';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const isProduction = process.env.NODE_ENV === 'production';
+
+  validateFieldCryptoKeys();
 
   const jwtSecret = process.env.JWT_SECRET ?? '';
   if (jwtSecret.length < 32) {
