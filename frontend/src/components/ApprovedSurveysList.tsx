@@ -8,6 +8,9 @@ const pageCache = new Map<string, ApprovedSurveyPage>();
 
 export function clearApprovedSurveysCache() {
   pageCache.clear();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('survey:approved-surveys-cache-cleared'));
+  }
 }
 
 interface Props {
@@ -21,6 +24,18 @@ export default function ApprovedSurveysList({ userId, isOnline, responses }: Pro
   const [data, setData] = useState<ApprovedSurveyPage | null>(() => pageCache.get(`${userId}:1`) ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cacheRevision, setCacheRevision] = useState(0);
+
+  useEffect(() => {
+    const clearCurrentPage = () => {
+      setData(null);
+      setPage(1);
+      setError(null);
+      setCacheRevision((revision) => revision + 1);
+    };
+    window.addEventListener('survey:approved-surveys-cache-cleared', clearCurrentPage);
+    return () => window.removeEventListener('survey:approved-surveys-cache-cleared', clearCurrentPage);
+  }, []);
 
   useEffect(() => {
     const key = `${userId}:${page}`;
@@ -47,7 +62,7 @@ export default function ApprovedSurveysList({ userId, isOnline, responses }: Pro
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [userId, page, isOnline]);
+  }, [userId, page, isOnline, cacheRevision]);
 
   const totalPages = data?.totalPages ?? 0;
   const counts = getHomeSurveyCounts(data?.counts ?? null, responses);

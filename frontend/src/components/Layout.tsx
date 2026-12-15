@@ -1,36 +1,40 @@
-import { Outlet, NavLink, useNavigate, useLocation, useMatch } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, NavLink, useLocation, useMatch } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSurvey } from '../context/SurveyContext';
-import { getResponsesForOwner } from '../lib/db';
+import NavDrawer from './NavDrawer';
 
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard':  'Punjab Survey',
-  '/surveys':    'My Surveys',
   '/surveys/new':'New Survey',
+  '/surveys':    'My Surveys',
   '/sync':       'Sync Data',
   '/supervisor': 'Approval Queue',
-  '/admin':      'User Management',
+  '/help':       'Help',
 };
 
 export default function Layout() {
   const { user, hasPermission } = useAuth();
   const { pendingCount, isOnline } = useSurvey();
-  const navigate = useNavigate();
   const location = useLocation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const isDashboard = useMatch('/dashboard') !== null;
 
+  useEffect(() => {
+    if (user?.must_change_password) setDrawerOpen(true);
+  }, [user?.must_change_password]);
+
   const title = Object.entries(PAGE_TITLES).find(([k]) =>
-    location.pathname.startsWith(k) && k !== '/dashboard'
-      ? location.pathname.startsWith(k)
-      : location.pathname === k || location.pathname === '/'
+    k === '/dashboard'
+      ? location.pathname === k || location.pathname === '/'
+      : location.pathname === k || location.pathname.startsWith(`${k}/`)
   )?.[1] ?? 'Punjab Survey';
 
-  const tabs = [
+  const tabs: Array<{ to: string; icon: string; label: string; badge?: number }> = [
     { to: '/dashboard', icon: '⊞',   label: 'Home'    },
     { to: '/surveys',   icon: '◧',   label: 'Surveys' },
     { to: '/sync',      icon: '↻',   label: 'Sync',   badge: pendingCount },
     ...(hasPermission('SURVEY_CONFIRM') ? [{ to: '/supervisor', icon: '✓', label: 'Review' }] : []),
-    ...(hasPermission('USER_CREATE')   ? [{ to: '/admin',      icon: '⚙', label: 'Admin'  }] : []),
   ];
 
   return (
@@ -38,6 +42,16 @@ export default function Layout() {
 
       {/* Material Top App Bar */}
       <div className="app-bar">
+        <button
+          type="button"
+          className="icon-btn app-bar-menu"
+          aria-label="Open navigation menu"
+          aria-controls="app-navigation-drawer"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
+        >
+          ☰
+        </button>
         <span className="app-bar-title">{title}</span>
         <div className="app-bar-actions">
           {/* Online/offline indicator */}
@@ -54,24 +68,14 @@ export default function Layout() {
               {isOnline ? 'Online' : 'Offline'}
             </span>
           </div>
-          {/* Avatar + logout */}
-          <div style={{
-            width: 32, height: 32, borderRadius: '50%',
-            background: 'rgba(255,255,255,0.2)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer'
-          }}
-            onClick={async () => {
-              const localResponses = user?.user_id ? await getResponsesForOwner(user.user_id) : [];
-              const unsynced = localResponses.filter((response) => response.sync_status !== 'synced').length;
-              const message = unsynced
-                ? `You have ${unsynced} unsynced survey${unsynced === 1 ? '' : 's'}. They will remain on this device and be available when you sign back in. Sign out?`
-                : 'Sign out?';
-              if (confirm(message)) navigate('/sign-out');
-            }}
+          <button
+            type="button"
+            className="profile-avatar"
+            aria-label="Open profile and settings"
+            onClick={() => setDrawerOpen(true)}
           >
             {user?.full_name?.charAt(0)?.toUpperCase() || '?'}
-          </div>
+          </button>
         </div>
       </div>
 
@@ -109,15 +113,21 @@ export default function Layout() {
             className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`}
           >
             <span className="tab-icon">{tab.icon}</span>
-            {(tab as any).badge > 0 && (
+            {tab.badge !== undefined && tab.badge > 0 && (
               <span className="nav-badge">
-                {(tab as any).badge > 9 ? '9+' : (tab as any).badge}
+                {tab.badge > 9 ? '9+' : tab.badge}
               </span>
             )}
             <span className="tab-label">{tab.label}</span>
           </NavLink>
         ))}
       </nav>
+      <NavDrawer
+        open={drawerOpen}
+        onClose={() => {
+          if (!user?.must_change_password) setDrawerOpen(false);
+        }}
+      />
     </div>
   );
 }

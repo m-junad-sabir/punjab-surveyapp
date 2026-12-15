@@ -13,7 +13,7 @@ import {
   revision20FormError,
   revision21FormError,
 } from '../lib/formRevision';
-import { getSurveyForm, saveSurveyForm, getResponsesForOwner, getPendingResponsesForOwner } from '../lib/db';
+import { clearSurveyForm, getSurveyForm, saveSurveyForm, getResponsesForOwner, getPendingResponsesForOwner } from '../lib/db';
 import type { SurveyForm, OfflineResponse } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -31,6 +31,7 @@ interface SurveyContextValue {
   formLoading:      boolean;
   formError:        string | null;
   fetchForm:        () => Promise<void>;
+  clearCachedForm:  () => Promise<void>;
   responses:        OfflineResponse[];
   pendingCount:     number;
   refreshResponses: () => Promise<void>;
@@ -103,6 +104,12 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const clearCachedForm = useCallback(async () => {
+    await clearSurveyForm();
+    setForm(null);
+    setFormError('Cached questionnaire cleared. Download it again before creating a survey.');
+  }, []);
+
   // ── On mount: load cache, then silently refresh if online or stale ───────
   useEffect(() => {
     getSurveyForm().then((cached) => {
@@ -146,7 +153,7 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
 
   return (
     <SurveyContext.Provider
-      value={{ form, formLoading, formError, fetchForm, responses, pendingCount, refreshResponses, isOnline }}
+      value={{ form, formLoading, formError, fetchForm, clearCachedForm, responses, pendingCount, refreshResponses, isOnline }}
     >
       {children}
     </SurveyContext.Provider>

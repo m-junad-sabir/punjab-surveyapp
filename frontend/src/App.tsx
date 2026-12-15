@@ -11,7 +11,7 @@ import SurveyListPage from './pages/SurveyListPage';
 import SyncPage from './pages/SyncPage';
 import SupervisorPage from './pages/SupervisorPage';
 import UnitDetailPage from './pages/UnitDetailPage';
-import AdminPage from './pages/AdminPage';
+import HelpPage from './pages/HelpPage';
 import Layout from './components/Layout';
 
 function SignOut() {
@@ -44,7 +44,7 @@ const router = createBrowserRouter([
       { path: 'sync', element: <SyncPage /> },
       { path: 'supervisor', element: <SupervisorPage /> },
       { path: 'supervisor/units/:id', element: <UnitDetailPage /> },
-      { path: 'admin', element: <AdminPage /> },
+      { path: 'help', element: <HelpPage /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

@@ -84,7 +84,7 @@ The work is split into **three delivery waves** so the most important work ships
 
 ### Phase 3 — Hamburger menu; remove Admin page (R2, R3) · 1.5 h
 - Add a `NavDrawer` component that opens from a ☰ icon at the top left of the app bar.
-  - **Profile & settings:** name, role, assigned districts (read-only), change password (`POST /auth/change-password`, which already fits `must_change_password`), app version, form version, "Clear cached data", and storage used.
+  - **Profile & settings:** name, role, assigned districts (read-only when available), change password (`POST /auth/change-password`; verify the current password, clear `must_change_password`, and revoke existing tokens), app version, form version, "Clear cached data", and storage used. Clearing cached data must preserve saved surveys, photos, and sync history.
   - **Pages:** Home, My Surveys, New Survey, Sync, Review (if `SURVEY_CONFIRM`), Complaints (Phase 10), Help, and Sign out.
 - Keep the bottom bar for Home, Surveys, Sync, and Review.
 - Delete the `/admin` route, the Admin tab, and [AdminPage.tsx](../frontend/src/pages/AdminPage.tsx). Keep the `/auth/register` and `/auth/users` endpoints for the Dashboard.

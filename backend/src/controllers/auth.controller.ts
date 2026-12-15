@@ -9,7 +9,12 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import { AuthService, RegisterDto, LoginDto } from '../bll/services/auth.service';
+import {
+  AuthService,
+  RegisterDto,
+  LoginDto,
+  ChangePasswordDto,
+} from '../bll/services/auth.service';
 import { RbacGuard } from '../common/guards/rbac.guard';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { CurrentUser } from '../common/decorators/user.decorator';
@@ -51,6 +56,16 @@ export class AuthController {
       password: body.password,
     };
     return this.authService.login(dto);
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RbacGuard)
+  async changePassword(
+    @CurrentUser() user: { user_id: string },
+    @Body() body: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.user_id, body);
   }
 
   /**

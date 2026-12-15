@@ -1,4 +1,4 @@
-import type { ApprovedSurveyPage, IndustrialUnit, IndustrialUnitPage, SurveyForm } from '../types';
+import type { ApprovedSurveyPage, IndustrialUnit, IndustrialUnitPage, SurveyForm, User } from '../types';
 
 /**
  * API client — uses the configured API URL or Vite's local /api proxy.
@@ -48,10 +48,14 @@ export const api = {
      * Field is `password` (plain text — backend does bcrypt.compare).
      */
     login: (username: string, password: string) =>
-      request<{ access_token: string; user: any }>('POST', '/auth/login', {
+      request<{ access_token: string; user: User }>('POST', '/auth/login', {
         username,
         password,   // NOT password_hash
       }, false),
+
+    /** POST /auth/change-password — verifies the current password and revokes existing tokens */
+    changePassword: (body: { current_password: string; new_password: string }) =>
+      request<{ message: string }>('POST', '/auth/change-password', body),
 
     /**
      * POST /auth/register

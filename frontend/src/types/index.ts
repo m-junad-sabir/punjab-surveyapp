@@ -9,6 +9,8 @@ export interface User {
   full_name: string;
   role_name: string;
   permissions: string[];
+  districts?: string[];
+  must_change_password?: boolean;
 }
 
 export interface AuthState {
