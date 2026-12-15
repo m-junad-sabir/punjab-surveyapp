@@ -16,4 +16,5 @@ export declare class IndustrialUnitService {
     rejectUnit(unitId: string, supervisorId: string, dto?: ApproveRejectDto): Promise<{
         message: string;
     }>;
+    private setResponseDecision;
 }

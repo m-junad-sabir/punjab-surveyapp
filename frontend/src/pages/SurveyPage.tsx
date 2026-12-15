@@ -12,6 +12,7 @@ import { areAllOptionsSelected, toggleAllOptions } from '../lib/optionSelection'
 import { fieldFormatError, questionFormatError } from '../lib/surveyValidation';
 import { caretAfterSignificantChars, formatGroupedNumber, sanitizeNumericText } from '../lib/numberFormat';
 import { photoMetadataError, PHOTO_ACCURACY_WARNING_M } from '../lib/photoCapture';
+import { openPreferredCamera } from '../lib/camera';
 import { scrollSurveyToTop, surveySectionIndex, surveySectionStatus } from '../lib/surveyNavigation';
 import type { SectionStatus } from '../lib/surveyNavigation';
 import { clearHiddenAnswers, isQuestionVisible, utilizationBandCode } from '../lib/surveyVisibility';
@@ -166,7 +167,10 @@ function PhotoField({ photoType, responseId, ownerId, unitName, value, onChange 
   const [preview, setPreview] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [switchingCamera, setSwitchingCamera] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
+  const [activeCameraId, setActiveCameraId] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -191,31 +195,75 @@ function PhotoField({ photoType, responseId, ownerId, unitName, value, onChange 
   useEffect(() => {
     if (!cameraActive) return;
     let disposed = false;
-    if (!navigator.mediaDevices?.getUserMedia) {
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices?.getUserMedia) {
       setCameraError('Camera capture requires a supported browser on HTTPS or localhost.');
       setCameraActive(false);
       return;
     }
-    navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { exact: 'environment' }, width: { ideal: 1600 } },
-    }).then((stream) => {
-      if (disposed) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
+    setCameraError('');
+    setCameraDevices([]);
+    setActiveCameraId('');
+    const startCamera = async () => {
+      try {
+        const stream = await openPreferredCamera(mediaDevices);
+        if (disposed) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) videoRef.current.srcObject = stream;
+        setActiveCameraId(stream.getVideoTracks()[0]?.getSettings().deviceId ?? '');
+        if (mediaDevices.enumerateDevices) {
+          try {
+            const devices = await mediaDevices.enumerateDevices();
+            if (!disposed) setCameraDevices(devices.filter((device) => device.kind === 'videoinput'));
+          } catch (error) {
+            if (!disposed) {
+              setCameraError(error instanceof Error ? error.message : 'Unable to list available cameras.');
+            }
+          }
+        }
+      } catch (error) {
+        if (disposed) return;
+        setCameraError(error instanceof Error ? error.message : 'Unable to open the camera.');
+        setCameraActive(false);
       }
-      streamRef.current = stream;
-      if (videoRef.current) videoRef.current.srcObject = stream;
-    }).catch((error: unknown) => {
-      setCameraError(error instanceof Error ? error.message : 'Unable to open the camera.');
-      setCameraActive(false);
-    });
+    };
+    void startCamera();
     return () => {
       disposed = true;
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     };
   }, [cameraActive]);
+
+  const switchCamera = async () => {
+    if (cameraDevices.length < 2 || !navigator.mediaDevices?.getUserMedia) return;
+    const activeIndex = cameraDevices.findIndex((device) => device.deviceId === activeCameraId);
+    const nextCamera = cameraDevices[(activeIndex + 1) % cameraDevices.length];
+    setSwitchingCamera(true);
+    setCameraError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { deviceId: { exact: nextCamera.deviceId }, width: { ideal: 1600 } },
+      });
+      if (!videoRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const previousStream = streamRef.current;
+      streamRef.current = stream;
+      videoRef.current.srcObject = stream;
+      previousStream?.getTracks().forEach((track) => track.stop());
+      setActiveCameraId(nextCamera.deviceId);
+    } catch (error) {
+      setCameraError(error instanceof Error ? error.message : 'Unable to switch cameras.');
+    } finally {
+      setSwitchingCamera(false);
+    }
+  };
 
   const capture = async () => {
     setCapturing(true);
@@ -307,7 +355,12 @@ function PhotoField({ photoType, responseId, ownerId, unitName, value, onChange 
       {cameraActive ? (
         <div>
           <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', maxHeight: 320, background: '#111', objectFit: 'cover' }} />
-          <button type="button" className="btn btn-primary btn-block" onClick={capture} disabled={capturing} style={{ marginTop: 8 }}>
+          {cameraDevices.length > 1 && (
+            <button type="button" className="btn btn-ghost btn-block" onClick={switchCamera} disabled={capturing || switchingCamera} style={{ marginTop: 8 }}>
+              {switchingCamera ? 'Switching camera…' : 'Switch camera'}
+            </button>
+          )}
+          <button type="button" className="btn btn-primary btn-block" onClick={capture} disabled={capturing || switchingCamera} style={{ marginTop: 8 }}>
             {capturing ? 'Capturing…' : 'Capture photo'}
           </button>
           <button type="button" className="btn btn-ghost btn-block" onClick={() => setCameraActive(false)}>Cancel camera</button>

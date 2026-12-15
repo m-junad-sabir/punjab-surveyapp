@@ -9,6 +9,7 @@ const server = await createServer({
 after(() => server.close());
 const { photoMetadataError, MAX_PHOTO_ACCURACY_M, PHOTO_ACCURACY_WARNING_M } =
   await server.ssrLoadModule('/src/lib/photoCapture.ts');
+const { openPreferredCamera } = await server.ssrLoadModule('/src/lib/camera.ts');
 const { surveySectionStatus, surveySectionIndex, scrollSurveyToTop } =
   await server.ssrLoadModule('/src/lib/surveyNavigation.ts');
 const { questionFormatError } = await server.ssrLoadModule('/src/lib/surveyValidation.ts');
@@ -23,6 +24,37 @@ const photo = {
   photo_id: '12345678-1234-4234-8234-123456789012',
   latitude: 31.5, longitude: 74.3, accuracy_m: 250, captured_at: '2026-11-02T00:00:00.000Z',
 };
+
+test('camera prefers the environment facing mode and retries without constraints when unavailable', async () => {
+  const stream = {};
+  const calls = [];
+  const mediaDevices = {
+    getUserMedia: async (constraints) => {
+      calls.push(constraints);
+      if (calls.length === 1) throw Object.assign(new Error('Rear camera unavailable'), { name: 'OverconstrainedError' });
+      return stream;
+    },
+  };
+
+  assert.equal(await openPreferredCamera(mediaDevices), stream);
+  assert.deepEqual(calls, [
+    { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1600 } } },
+    { audio: false, video: true },
+  ]);
+});
+
+test('camera only retries for unsupported or missing preferred cameras', async () => {
+  let calls = 0;
+  const mediaDevices = {
+    getUserMedia: async () => {
+      calls += 1;
+      throw Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' });
+    },
+  };
+
+  await assert.rejects(openPreferredCamera(mediaDevices), { name: 'NotAllowedError' });
+  assert.equal(calls, 1);
+});
 
 test('photo capture and draft validation accept the exact 250 m boundary but reject worse/missing GPS', () => {
   assert.equal(MAX_PHOTO_ACCURACY_M, 250);

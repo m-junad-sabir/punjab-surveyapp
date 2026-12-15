@@ -2,17 +2,23 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
-## 2026-12-15 — Approved surveys on Home
+## 2026-12-15 — Workplan 4 Phase 1 and Approved Surveys on Home
 
 ### Added
 
+- Added a Switch camera control when multiple cameras are detected during photo capture.
 - Added `GET /surveys/mine?status=CONFIRMED&page=N` for the signed-in surveyor's approved surveys. Results are ordered by most recent approval, return 10 per page, include total/page metadata, and are isolated to the authenticated user.
 - Added a Home-page “My Approved Surveys” list with unit name, unit code, district, approval date, an empty state, and Previous/Next pagination controls.
 - Added session caching of pages already fetched; cached pages remain available offline until logout, when the cache is cleared.
 - Added backend tests for page size, ordering, owner scoping, page-number fallback, and approval status updates.
 
+### Changed
+
+- The PWA manifest now allows portrait and landscape orientations.
+
 ### Fixed
 
+- Camera capture now prefers the environment-facing camera without requiring it, and retries with default video constraints when the preferred camera is unavailable.
 - Unit approval and rejection now update the associated survey responses awaiting review, including when the client does not supply a response ID. This allows newly approved responses to appear in the approved-surveys list. Existing approvals are also recognized from the unit approval log.
 
 ### Planning
@@ -22,7 +28,7 @@ All notable application changes are recorded here, grouped by the categories bel
 ### Validation
 
 - Backend TypeScript check passed; backend Jest passed (13 suites, 188 tests).
-- Frontend TypeScript check passed. Frontend tests passed 71 of 72; the existing login-branding test still fails because the rendered page uses the older logo paths.
+- Frontend TypeScript check and production build passed. Focused camera and photo tests passed. Frontend tests passed 73 of 74; the existing login-branding test still fails because the rendered page includes the logos.
 
 ## 2026-11-18 — Workplan 1 Phases 6, 12, and 13
 
