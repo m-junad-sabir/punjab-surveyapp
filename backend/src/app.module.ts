@@ -24,12 +24,14 @@ import { SyncService }           from './bll/services/sync.service';
 import { IndustrialUnitService } from './bll/services/industrial-unit.service';
 import { PhotoService }          from './bll/services/photo.service';
 import { PhotoStorageService }   from './bll/services/photo-storage.service';
+import { SurveyResponseService } from './bll/services/survey-response.service';
 
 // ─── Controllers ──────────────────────────────────────────────────────────────
 import { AuthController }           from './controllers/auth.controller';
 import { SurveyFormController }     from './controllers/survey-form.controller';
 import { AttachmentController, SyncController } from './controllers/sync.controller';
 import { IndustrialUnitController } from './controllers/industrial-unit.controller';
+import { SurveyResponseController } from './controllers/survey-response.controller';
 
 @Module({
   imports: [
@@ -63,6 +65,7 @@ import { IndustrialUnitController } from './controllers/industrial-unit.controll
     SyncController,
     AttachmentController,
     IndustrialUnitController,
+    SurveyResponseController,
   ],
 
   providers: [
@@ -72,6 +75,7 @@ import { IndustrialUnitController } from './controllers/industrial-unit.controll
     IndustrialUnitService,
     PhotoService,
     PhotoStorageService,
+    SurveyResponseService,
   ],
 })
 export class AppModule {}

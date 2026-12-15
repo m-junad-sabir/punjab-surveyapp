@@ -187,6 +187,25 @@ export interface IndustrialUnit {
   updated_at:      string;
 }
 
+// ── Approved surveys (GET /surveys/mine?status=CONFIRMED) ────
+export interface ApprovedSurveyItem {
+  response_id:   string;
+  unit_id:       string;
+  unit_name:     string;
+  unit_code:     string | null;
+  district_name: string | null;
+  submitted_at:  string | null;
+  approved_at:   string | null;
+}
+
+export interface ApprovedSurveyPage {
+  items:       ApprovedSurveyItem[];
+  page:        number;
+  page_size:   number;
+  total:       number;
+  total_pages: number;
+}
+
 // ── Sync ─────────────────────────────────────────────────────
 export interface SyncItemResult {
   response_id:  string;

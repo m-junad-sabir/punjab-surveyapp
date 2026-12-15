@@ -2,6 +2,28 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-15 — Approved surveys on Home
+
+### Added
+
+- Added `GET /surveys/mine?status=CONFIRMED&page=N` for the signed-in surveyor's approved surveys. Results are ordered by most recent approval, return 10 per page, include total/page metadata, and are isolated to the authenticated user.
+- Added a Home-page “My Approved Surveys” list with unit name, unit code, district, approval date, an empty state, and Previous/Next pagination controls.
+- Added session caching of pages already fetched; cached pages remain available offline until logout, when the cache is cleared.
+- Added backend tests for page size, ordering, owner scoping, page-number fallback, and approval status updates.
+
+### Fixed
+
+- Unit approval and rejection now update the associated survey responses awaiting review, including when the client does not supply a response ID. This allows newly approved responses to appear in the approved-surveys list. Existing approvals are also recognized from the unit approval log.
+
+### Planning
+
+- Recorded the decision to keep Render on the Free plan, use the current 36 district mappings as supplied for now, and preserve the Dashboard prototype’s existing colors, UI design, theme, and KPIs while adding features.
+
+### Validation
+
+- Backend TypeScript check passed; backend Jest passed (13 suites, 188 tests).
+- Frontend TypeScript check passed. Frontend tests passed 71 of 72; the existing login-branding test still fails because the rendered page uses the older logo paths.
+
 ## 2026-11-18 — Workplan 1 Phases 6, 12, and 13
 
 ### Added

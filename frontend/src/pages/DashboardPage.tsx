@@ -5,6 +5,7 @@ import { useSurvey } from '../context/SurveyContext';
 import { api } from '../lib/api';
 import { downloadSurveyPdf } from '../lib/surveyPdf';
 import { getSurveyUnitName } from '../lib/surveyResponse';
+import ApprovedSurveysList from '../components/ApprovedSurveysList';
 
 export default function DashboardPage() {
   const { user, hasPermission } = useAuth();
@@ -154,6 +155,9 @@ export default function DashboardPage() {
           {formLoading && <span className="spinner spinner-sm" />}
         </div>
       </div>
+
+      {/* ── Approved surveys (server, 10 per page) ── */}
+      {user?.user_id && <ApprovedSurveysList userId={user.user_id} isOnline={isOnline} />}
 
       {/* ── Recent surveys ── */}
       {recentResponses.length > 0 && (

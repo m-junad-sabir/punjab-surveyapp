@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { api } from '../lib/api';
+import { clearApprovedSurveysCache } from '../components/ApprovedSurveysList';
 import type { User, AuthState } from '../types';
 
 interface AuthContextValue extends AuthState {
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    clearApprovedSurveysCache();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);

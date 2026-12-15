@@ -43,13 +43,7 @@ export class IndustrialUnitService {
       [unitId, supervisorId, dto.response_id ?? null, dto.remarks ?? null],
     );
 
-    if (dto.response_id) {
-      await this.dataSource.query(
-        `UPDATE survey_responses SET status = 'CONFIRMED', confirmed_by = $1, confirmed_at = NOW()
-          WHERE id = $2`,
-        [supervisorId, dto.response_id],
-      );
-    }
+    await this.setResponseDecision(unitId, 'CONFIRMED', supervisorId, dto.response_id);
 
     return { message: `Unit "${unit.name}" approved.` };
   }
@@ -69,14 +63,30 @@ export class IndustrialUnitService {
       [unitId, supervisorId, dto.response_id ?? null, dto.remarks ?? null],
     );
 
-    if (dto.response_id) {
-      await this.dataSource.query(
-        `UPDATE survey_responses SET status = 'REJECTED', confirmed_by = $1, confirmed_at = NOW()
-          WHERE id = $2`,
-        [supervisorId, dto.response_id],
-      );
-    }
+    await this.setResponseDecision(unitId, 'REJECTED', supervisorId, dto.response_id);
 
     return { message: `Unit "${unit.name}" rejected.` };
+  }
+
+  /** Without an explicit response_id, applies the decision to the unit's responses awaiting review. */
+  private async setResponseDecision(
+    unitId: string,
+    status: 'CONFIRMED' | 'REJECTED',
+    supervisorId: string,
+    responseId?: string,
+  ): Promise<void> {
+    if (responseId) {
+      await this.dataSource.query(
+        `UPDATE survey_responses SET status = $1, confirmed_by = $2, confirmed_at = NOW()
+          WHERE id = $3 AND unit_id = $4`,
+        [status, supervisorId, responseId, unitId],
+      );
+      return;
+    }
+    await this.dataSource.query(
+      `UPDATE survey_responses SET status = $1, confirmed_by = $2, confirmed_at = NOW()
+        WHERE unit_id = $3 AND status = 'PENDING_CONFIRMATION'`,
+      [status, supervisorId, unitId],
+    );
   }
 }

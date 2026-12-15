@@ -1,5 +1,7 @@
 # Workplan 3 — Fake Timestamps and Fake GPS
 
+> **Status: On hold (2026-12-15).** Work moved to [Workplan 4](./workplan-to-solve-issues-4.md). Workplan 4 Phase 12 (offline GPS) stores GPS data in a format this plan can use later.
+
 **Issues addressed:**
 1. **Fake timestamp:** Enumerators can change the device date/time, or work offline and sync later, so `started_at`, `submitted_at`, photo `captured_at`, and the photo watermark show an untrue time.
 2. **Fake GPS:** Enumerators can use a mock-location app or developer option, so the unit location and photo coordinates show a place they never visited.

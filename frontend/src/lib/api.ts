@@ -1,4 +1,4 @@
-import type { IndustrialUnit, SurveyForm } from '../types';
+import type { ApprovedSurveyPage, IndustrialUnit, SurveyForm } from '../types';
 
 /**
  * API client — uses the configured API URL or Vite's local /api proxy.
@@ -161,6 +161,13 @@ export const api = {
       }
       return response.blob();
     },
+  },
+
+  // ── Survey responses ─────────────────────────────────────────
+  surveys: {
+    /** GET /surveys/mine?status=CONFIRMED — signed-in user's approved surveys, 10 per page */
+    mineApproved: (page: number) =>
+      request<ApprovedSurveyPage>('GET', `/surveys/mine?status=CONFIRMED&page=${page}`),
   },
 
   // ── Industrial Units ─────────────────────────────────────────
