@@ -26,6 +26,15 @@ The work is split into **three delivery waves** so the most important work ships
 
 ---
 
+## Conventions
+
+- **DB changes:** every change is a standalone `.sql` file in `database/`, named `migration_NN_<topic>.sql`. The owner runs them manually: Neon branch first, then Neon main, then localhost. Scripts are safe to re-run (`IF NOT EXISTS`, `DROP CONSTRAINT IF EXISTS`, `ON CONFLICT DO NOTHING`) and wrapped in `BEGIN/COMMIT`.
+- Each phase ends with a verification checklist. Do not start the next phase until it passes.
+- Make each phase independently reviewable. Update `Changelog.md` with the phase’s Added, Changed, Deprecated, Removed, Fixed, and/or Security entries when applicable.
+
+
+---
+
 ## 1. Current-state findings (code evidence)
 
 | # | Requirement | Available now? | Evidence | Gap |
@@ -326,7 +335,7 @@ punjab-surveyapp/
 **Decisions with defaults (used if there is no answer):**
 | Decision | Default in this plan |
 |---|---|
-| Unit counter per district or across Punjab | Per district |
+| Unit counter per district or across Punjab | across Punjab |
 | Does the Dashboard have its own backend? | Merge it into the one NestJS API (§16 rule 4) |
-| Minimum length of the rejection reason | 10 characters |
-| Max size for complaint video / voice note | 30 s / 2 min, 25 MB upload limit |
+| Minimum length of the rejection reason | 100 characters |
+| Max size for complaint video / voice note | 30 s / 2 min, 40 MB upload limit |
