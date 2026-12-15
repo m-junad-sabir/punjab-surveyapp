@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import type { ApprovedSurveyPage } from '../types';
+import { getHomeSurveyCounts } from '../lib/homeSurveyCounts';
+import type { ApprovedSurveyPage, OfflineResponse } from '../types';
 
 // Pages already fetched this session, keyed by user so accounts never share data.
 const pageCache = new Map<string, ApprovedSurveyPage>();
@@ -12,9 +13,10 @@ export function clearApprovedSurveysCache() {
 interface Props {
   userId: string;
   isOnline: boolean;
+  responses: Pick<OfflineResponse, 'sync_status'>[];
 }
 
-export default function ApprovedSurveysList({ userId, isOnline }: Props) {
+export default function ApprovedSurveysList({ userId, isOnline, responses }: Props) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ApprovedSurveyPage | null>(() => pageCache.get(`${userId}:1`) ?? null);
   const [loading, setLoading] = useState(false);
@@ -47,7 +49,8 @@ export default function ApprovedSurveysList({ userId, isOnline }: Props) {
     return () => { cancelled = true; };
   }, [userId, page, isOnline]);
 
-  const totalPages = data?.total_pages ?? 0;
+  const totalPages = data?.totalPages ?? 0;
+  const counts = getHomeSurveyCounts(data?.counts ?? null, responses);
 
   return (
     <div style={{ background: '#fff', marginBottom: 8 }}>
@@ -57,6 +60,27 @@ export default function ApprovedSurveysList({ userId, isOnline }: Props) {
       }}>
         <span className="section-header" style={{ padding: 0 }}>My Approved Surveys</span>
         {data && <span className="chip chip-success">{data.total}</span>}
+      </div>
+
+      <div
+        aria-label="Survey counts"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 1, background: 'var(--border)' }}
+      >
+        {([
+          ['Approved', counts.approved],
+          ['Awaiting review', counts.awaiting_review],
+          ['Returned', counts.returned],
+          ['Saved', counts.saved],
+        ] as const).map(([label, count]) => (
+          <div key={label} style={{ background: '#fff', padding: '10px 4px', textAlign: 'center' }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--primary)', lineHeight: 1 }}>
+              {count ?? '—'}
+            </div>
+            <div style={{ fontSize: 8, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginTop: 4 }}>
+              {label}
+            </div>
+          </div>
+        ))}
       </div>
 
       {loading && !data && (
@@ -76,13 +100,14 @@ export default function ApprovedSurveysList({ userId, isOnline }: Props) {
       )}
 
       {data?.items.map((item) => (
-        <div key={item.response_id} className="list-item">
+        <div key={item.id} className="list-item">
           <div className="list-item-icon" style={{ fontSize: 18 }}>🏭</div>
           <div className="list-item-body">
             <div className="list-item-title truncate">{item.unit_name}</div>
             <div className="list-item-sub">
               {[item.unit_code, item.district_name].filter(Boolean).join(' · ')}
-              {item.approved_at && `${item.unit_code || item.district_name ? ' · ' : ''}Approved ${new Date(item.approved_at).toLocaleDateString()}`}
+              {item.confirmed_at && `${item.unit_code || item.district_name ? ' · ' : ''}Approved ${new Date(item.confirmed_at).toLocaleDateString()}`}
+              {item.response_code && ` · ${item.response_code}`}
             </div>
           </div>
           <span className="chip chip-success">Approved</span>

@@ -2,6 +2,23 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-15 — Workplan 4 Phase 2: survey lists
+
+### Added
+
+- Added Home counters for approved, awaiting-review, returned, and locally saved draft surveys. Home now shows approved surveys instead of recent local responses; drafts remain on My Surveys.
+- Added paginated industrial-unit results with status filters and a total pending count. Surveyors are temporarily limited to units they created; reviewer/view-all/admin permissions retain broad access until Phase 8 adds district assignments.
+- Added the rerunnable migration and fresh-schema partial index for newest-first approved-survey queries.
+
+### Changed
+
+- The approved-survey endpoint now returns the workplan's item fields, pagination metadata, status counts, and latest approval remarks. `response_code` is null pending Phase 5 formal IDs.
+- The supervisor queue now requests pages and filters on the server.
+
+### Validation
+
+- Backend Jest passed (13 suites, 194 tests) and both TypeScript checks passed. Frontend production build passed; frontend tests passed 75 of 76, with the pre-existing login-branding assertion still failing. Owner-managed migration remains outstanding.
+
 ## 2026-12-15 — Workplan 4 Phase 1 and Approved Surveys on Home
 
 ### Added

@@ -5,30 +5,38 @@ import { DataSource } from 'typeorm';
 export const APPROVED_PAGE_SIZE = 10;
 
 export interface ApprovedSurveyItem {
-  response_id: string;
-  unit_id: string;
-  unit_name: string;
+  id: string;
+  response_code: string | null;
   unit_code: string | null;
+  unit_name: string;
   district_name: string | null;
+  status: 'CONFIRMED';
   submitted_at: string | null;
-  approved_at: string | null;
+  confirmed_at: string | null;
+  last_remarks: string | null;
+}
+
+export interface SurveyCounts {
+  approved: number;
+  awaiting_review: number;
+  returned: number;
 }
 
 export interface ApprovedSurveyPage {
   items: ApprovedSurveyItem[];
   page: number;
-  page_size: number;
+  pageSize: number;
   total: number;
-  total_pages: number;
+  totalPages: number;
+  counts: SurveyCounts;
 }
 
-// Approval was historically recorded only on the unit, so a response counts as
-// approved when it was confirmed directly or its unit was confirmed while it awaited review.
+// Include unit approval-log data for older responses that were not updated by the review action.
 const APPROVED_FROM = `
   FROM survey_responses sr
   JOIN industrial_units iu ON iu.id = sr.unit_id
   LEFT JOIN LATERAL (
-    SELECT l.acted_at
+    SELECT l.acted_at, l.remarks
       FROM unit_approval_log l
      WHERE l.unit_id = sr.unit_id
        AND l.action = 'CONFIRMED'
@@ -48,18 +56,34 @@ export class SurveyResponseService {
     const parsed = Number.parseInt(String(rawPage ?? '1'), 10);
     const page = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
 
-    const [{ count }] = await this.dataSource.query(
-      `SELECT COUNT(*)::int AS count ${APPROVED_FROM}`,
+    const [countsRow] = await this.dataSource.query(
+      `SELECT
+         COUNT(*) FILTER (
+           WHERE sr.status = 'CONFIRMED'
+              OR (iu.approval_status = 'CONFIRMED' AND sr.status = 'PENDING_CONFIRMATION')
+         )::int AS approved,
+         COUNT(*) FILTER (
+           WHERE sr.status = 'PENDING_CONFIRMATION' AND iu.approval_status <> 'CONFIRMED'
+         )::int AS awaiting_review,
+         COUNT(*) FILTER (WHERE sr.status IN ('RETURNED', 'REJECTED'))::int AS returned
+         FROM survey_responses sr
+         JOIN industrial_units iu ON iu.id = sr.unit_id
+        WHERE sr.surveyor_id = $1`,
       [surveyorId],
     );
-    const total = Number(count) || 0;
+    const counts: SurveyCounts = {
+      approved: Number(countsRow?.approved) || 0,
+      awaiting_review: Number(countsRow?.awaiting_review) || 0,
+      returned: Number(countsRow?.returned) || 0,
+    };
 
     const items: ApprovedSurveyItem[] = await this.dataSource.query(
-      `SELECT sr.id AS response_id, sr.unit_id, iu.name AS unit_name, iu.unit_code,
-              iu.district_name, sr.submitted_at,
-              COALESCE(sr.confirmed_at, log.acted_at) AS approved_at
+      `SELECT sr.id, NULL::varchar AS response_code, iu.unit_code, iu.name AS unit_name,
+              iu.district_name, 'CONFIRMED'::varchar AS status, sr.submitted_at,
+              COALESCE(sr.confirmed_at, log.acted_at) AS confirmed_at,
+              log.remarks AS last_remarks
        ${APPROVED_FROM}
-       ORDER BY COALESCE(sr.confirmed_at, log.acted_at) DESC NULLS LAST, sr.id DESC
+       ORDER BY sr.confirmed_at DESC NULLS LAST, sr.id DESC
        LIMIT $2 OFFSET $3`,
       [surveyorId, APPROVED_PAGE_SIZE, (page - 1) * APPROVED_PAGE_SIZE],
     );
@@ -67,9 +91,10 @@ export class SurveyResponseService {
     return {
       items,
       page,
-      page_size: APPROVED_PAGE_SIZE,
-      total,
-      total_pages: Math.ceil(total / APPROVED_PAGE_SIZE),
+      pageSize: APPROVED_PAGE_SIZE,
+      total: counts.approved,
+      totalPages: Math.ceil(counts.approved / APPROVED_PAGE_SIZE),
+      counts,
     };
   }
 }

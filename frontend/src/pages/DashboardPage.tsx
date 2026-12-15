@@ -1,41 +1,34 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth }   from '../context/AuthContext';
 import { useSurvey } from '../context/SurveyContext';
 import { api } from '../lib/api';
-import { downloadSurveyPdf } from '../lib/surveyPdf';
-import { getSurveyUnitName } from '../lib/surveyResponse';
 import ApprovedSurveysList from '../components/ApprovedSurveysList';
 
 export default function DashboardPage() {
   const { user, hasPermission } = useAuth();
   const { form, fetchForm, formLoading, formError, isOnline, pendingCount, responses } = useSurvey();
   const [pendingUnits, setPendingUnits] = useState(0);
+  const [pendingUnitsError, setPendingUnitsError] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (!hasPermission('SURVEY_CONFIRM')) {
+      setPendingUnits(0);
+      setPendingUnitsError('');
+      return;
+    }
     if (hasPermission('SURVEY_CONFIRM') && isOnline) {
-      api.units.list()
-        .then((us) => setPendingUnits(us.filter((u: any) => u.approval_status === 'PENDING').length))
-        .catch(() => {});
+      api.units.list(1, 1)
+        .then((result) => {
+          setPendingUnits(result.pending_count);
+          setPendingUnitsError('');
+        })
+        .catch((error: unknown) => {
+          setPendingUnitsError(error instanceof Error ? error.message : 'Unable to load pending review count.');
+        });
     }
   }, [hasPermission, isOnline]);
-
-  const stats = {
-    total:   responses.length,
-    synced:  responses.filter((r) => r.sync_status === 'synced').length,
-    pending: responses.filter((r) => r.sync_status === 'pending_sync').length,
-    draft:   responses.filter((r) => r.sync_status === 'draft').length,
-  };
-
-  const recentResponses = responses.slice(0, 3);
-
-  const statusChip: Record<string, string> = {
-    draft:        'chip-neutral',
-    pending_sync: 'chip-warning',
-    synced:       'chip-success',
-    failed:       'chip-danger',
-  };
 
   return (
     <div style={{ paddingBottom: 8 }}>
@@ -144,6 +137,12 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {hasPermission('SURVEY_CONFIRM') && pendingUnitsError && (
+          <div className="list-item" role="alert">
+            <div className="list-item-sub">{pendingUnitsError}</div>
+          </div>
+        )}
+
         <div className="list-item" style={{ cursor: 'pointer' }} onClick={fetchForm}>
           <div className="list-item-icon" style={{ background: 'var(--primary-bg)' }}>⬇</div>
           <div className="list-item-body">
@@ -157,47 +156,13 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Approved surveys (server, 10 per page) ── */}
-      {user?.user_id && <ApprovedSurveysList userId={user.user_id} isOnline={isOnline} />}
-
-      {/* ── Recent surveys ── */}
-      {recentResponses.length > 0 && (
-        <div style={{ background: '#fff', marginBottom: 8 }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '14px 14px 6px',
-          }}>
-            <span className="section-header" style={{ padding: 0 }}>Recent Surveys</span>
-            <Link to="/surveys" style={{ fontSize: 12, color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
-              See All
-            </Link>
-          </div>
-
-          {recentResponses.map((r) => (
-            <div key={r.response_id} className="list-item">
-              <div className="list-item-icon" style={{ fontSize: 18 }}>🏭</div>
-              <div className="list-item-body">
-                <div className="list-item-title truncate">{getSurveyUnitName(r)}</div>
-                <div className="list-item-sub">
-                  {new Date(r.created_at).toLocaleDateString()} · {r.answers.length} answers
-                </div>
-              </div>
-              <span className={`chip ${statusChip[r.sync_status] ?? 'chip-neutral'}`}>
-                {r.sync_status === 'draft' ? 'Save' : r.sync_status.replace('_', ' ')}
-              </span>
-              <button
-                className="btn btn-outline btn-sm"
-                onClick={() => {
-                  void downloadSurveyPdf(r, form).catch((error: unknown) => {
-                    window.alert(error instanceof Error ? error.message : 'Unable to generate the survey PDF.');
-                  });
-                }}
-                aria-label={`Download PDF for ${getSurveyUnitName(r)}`}
-              >
-                ⬇ PDF
-              </button>
-            </div>
-          ))}
-        </div>
+      {user?.user_id && (
+        <ApprovedSurveysList
+          key={user.user_id}
+          userId={user.user_id}
+          isOnline={isOnline}
+          responses={responses}
+        />
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import type { ApprovedSurveyPage, IndustrialUnit, SurveyForm } from '../types';
+import type { ApprovedSurveyPage, IndustrialUnit, IndustrialUnitPage, SurveyForm } from '../types';
 
 /**
  * API client — uses the configured API URL or Vite's local /api proxy.
@@ -172,8 +172,12 @@ export const api = {
 
   // ── Industrial Units ─────────────────────────────────────────
   units: {
-    /** GET /industrial-units — any authenticated user */
-    list: () => request<IndustrialUnit[]>('GET', '/industrial-units'),
+    /** GET /industrial-units — paginated and scoped by the caller's permissions */
+    list: (page = 1, limit = 50, status?: IndustrialUnit['approval_status']) =>
+      request<IndustrialUnitPage>(
+        'GET',
+        `/industrial-units?page=${page}&limit=${limit}${status ? `&status=${encodeURIComponent(status)}` : ''}`,
+      ),
 
     /** GET /industrial-units/:id */
     get: (id: string) => request<any>('GET', `/industrial-units/${id}`),

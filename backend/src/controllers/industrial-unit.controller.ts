@@ -4,12 +4,14 @@ import {
   Post,
   Body,
   Param,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   IndustrialUnitService,
   ApproveRejectDto,
 } from '../bll/services/industrial-unit.service';
+import type { IndustrialUnitListUser } from '../bll/services/industrial-unit.service';
 import { RbacGuard } from '../common/guards/rbac.guard';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { CurrentUser } from '../common/decorators/user.decorator';
@@ -21,12 +23,17 @@ export class IndustrialUnitController {
 
   /**
    * GET /industrial-units
-   * All authenticated users can list units (supervisor dashboard,
-   * surveyor status check).
+   * Units are paginated and scoped to the current user unless their permissions
+   * allow them to review or view all units.
    */
   @Get()
-  async findAll() {
-    return this.unitService.findAll();
+  async findAll(
+    @CurrentUser() user: IndustrialUnitListUser,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.unitService.findAll(user, page, limit, status);
   }
 
   /**
@@ -34,8 +41,8 @@ export class IndustrialUnitController {
    * Returns a single industrial unit by UUID.
    */
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.unitService.findOne(id);
+  async findOne(@Param('id') id: string, @CurrentUser() user: IndustrialUnitListUser) {
+    return this.unitService.findOne(id, user);
   }
 
   /**

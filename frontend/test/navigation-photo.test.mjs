@@ -10,6 +10,7 @@ after(() => server.close());
 const { photoMetadataError, MAX_PHOTO_ACCURACY_M, PHOTO_ACCURACY_WARNING_M } =
   await server.ssrLoadModule('/src/lib/photoCapture.ts');
 const { openPreferredCamera } = await server.ssrLoadModule('/src/lib/camera.ts');
+const { getHomeSurveyCounts } = await server.ssrLoadModule('/src/lib/homeSurveyCounts.ts');
 const { surveySectionStatus, surveySectionIndex, scrollSurveyToTop } =
   await server.ssrLoadModule('/src/lib/surveyNavigation.ts');
 const { questionFormatError } = await server.ssrLoadModule('/src/lib/surveyValidation.ts');
@@ -24,6 +25,30 @@ const photo = {
   photo_id: '12345678-1234-4234-8234-123456789012',
   latitude: 31.5, longitude: 74.3, accuracy_m: 250, captured_at: '2026-11-02T00:00:00.000Z',
 };
+
+test('Home survey counters use server totals and count local drafts as Saved', () => {
+  assert.deepEqual(getHomeSurveyCounts(
+    { approved: 21, awaiting_review: 4, returned: 2 },
+    [
+      { sync_status: 'draft' },
+      { sync_status: 'draft' },
+      { sync_status: 'pending_sync' },
+      { sync_status: 'synced' },
+      { sync_status: 'failed' },
+    ],
+  ), {
+    approved: 21,
+    awaiting_review: 4,
+    returned: 2,
+    saved: 2,
+  });
+  assert.deepEqual(getHomeSurveyCounts(null, []), {
+    approved: null,
+    awaiting_review: null,
+    returned: null,
+    saved: 0,
+  });
+});
 
 test('camera prefers the environment facing mode and retries without constraints when unavailable', async () => {
   const stream = {};

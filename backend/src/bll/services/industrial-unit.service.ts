@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { IndustrialUnit } from '../../dal/entities/industrial-unit.entity';
@@ -7,6 +7,24 @@ export interface ApproveRejectDto {
   response_id?: string;
   remarks?: string;
 }
+
+export interface IndustrialUnitListUser {
+  user_id: string;
+  permissions?: string[];
+}
+
+export interface IndustrialUnitPage {
+  items: IndustrialUnit[];
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+  pending_count: number;
+}
+
+const UNIT_PAGE_SIZE = 50;
+const MAX_UNIT_PAGE_SIZE = 100;
+const UNIT_STATUSES = ['PENDING', 'CONFIRMED', 'RETURNED', 'REJECTED'] as const;
 
 @Injectable()
 export class IndustrialUnitService {
@@ -18,14 +36,72 @@ export class IndustrialUnitService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async findAll(): Promise<IndustrialUnit[]> {
-    return this.unitRepo.find({ order: { created_at: 'DESC' } });
+  async findAll(
+    user: IndustrialUnitListUser,
+    rawPage?: string,
+    rawLimit?: string,
+    rawStatus?: string,
+  ): Promise<IndustrialUnitPage> {
+    const page = this.parsePositiveInteger(rawPage, 1, 'page');
+    const limit = this.parsePositiveInteger(rawLimit, UNIT_PAGE_SIZE, 'limit', MAX_UNIT_PAGE_SIZE);
+    const status = rawStatus?.trim().toUpperCase();
+    if (status && !UNIT_STATUSES.includes(status as typeof UNIT_STATUSES[number])) {
+      throw new BadRequestException(`Unsupported industrial-unit status: ${rawStatus}`);
+    }
+
+    const ownerScope = this.canViewAllUnits(user) ? {} : { created_by: user.user_id };
+    const where = {
+      ...ownerScope,
+      ...(status ? { approval_status: status } : {}),
+    };
+    const [items, total] = await this.unitRepo.findAndCount({
+      where,
+      order: { created_at: 'DESC', id: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    const pendingCount = await this.unitRepo.count({
+      where: { ...ownerScope, approval_status: 'PENDING' },
+    });
+
+    return {
+      items,
+      page,
+      limit,
+      total,
+      total_pages: Math.ceil(total / limit),
+      pending_count: pendingCount,
+    };
   }
 
-  async findOne(unitId: string): Promise<IndustrialUnit> {
-    const unit = await this.unitRepo.findOne({ where: { id: unitId } });
+  private parsePositiveInteger(
+    value: string | undefined,
+    defaultValue: number,
+    name: string,
+    max?: number,
+  ): number {
+    if (value === undefined) return defaultValue;
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < 1 || (max !== undefined && parsed > max)) {
+      const range = max === undefined ? 'a positive integer' : `an integer between 1 and ${max}`;
+      throw new BadRequestException(`${name} must be ${range}.`);
+    }
+    return parsed;
+  }
+
+  async findOne(unitId: string, user?: IndustrialUnitListUser): Promise<IndustrialUnit> {
+    const where = user && !this.canViewAllUnits(user)
+      ? { id: unitId, created_by: user.user_id }
+      : { id: unitId };
+    const unit = await this.unitRepo.findOne({ where });
     if (!unit) throw new NotFoundException(`Industrial unit ${unitId} not found`);
     return unit;
+  }
+
+  private canViewAllUnits(user: IndustrialUnitListUser): boolean {
+    return (user.permissions ?? []).some((permission) =>
+      ['SURVEY_CONFIRM', 'SURVEY_VIEW_ALL', 'USER_CREATE'].includes(permission),
+    );
   }
 
   async approveUnit(

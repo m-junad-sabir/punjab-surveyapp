@@ -828,6 +828,9 @@ CREATE INDEX idx_survey_responses_unit_id ON survey_responses (unit_id);
 CREATE INDEX idx_response_interviewees_response_id ON response_interviewees (response_id);
 CREATE INDEX idx_survey_responses_surveyor_id ON survey_responses (surveyor_id);
 CREATE INDEX idx_survey_responses_confirmed_by ON survey_responses (confirmed_by);
+CREATE INDEX idx_survey_responses_surveyor_confirmed
+  ON survey_responses (surveyor_id, confirmed_at DESC NULLS LAST, id DESC)
+  WHERE status = 'CONFIRMED';
 CREATE INDEX idx_survey_attachments_response_id ON survey_attachments (response_id);
 CREATE INDEX idx_response_edit_log_response_id ON response_edit_log (response_id);
 CREATE INDEX idx_response_edit_log_edited_by ON response_edit_log (edited_by);

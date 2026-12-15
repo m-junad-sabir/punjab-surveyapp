@@ -1,6 +1,6 @@
 # Workplan 4 — Survey Lifecycle, District-Based Teams, Performance, Complaints, and Monorepo
 
-**Date:** 2026-12-15 · **Deadline:** same day · **Status:** Planned
+**Date:** 2026-12-15 · **Deadline:** same day · **Status:** In progress
 **Workplan 3** ([workplan-to-solve-issues-3.md](./workplan-to-solve-issues-3.md), fake timestamp/GPS) is **on hold**. Phase 12 of this plan (offline GPS) takes only the parts it needs and does not restart Workplan 3.
 
 **Inputs:** [districts.csv](./Lists/districts.csv), [Master Inspection Query Result.csv](./database-inspection/Master%20Inspection%20Query%20Result.csv), [Indexes & Composite Indexes Result.csv](./database-inspection/Indexes%20%26%20Composite%20Indexes%20Result.csv), [Unique & Check Constraints Result.csv](./database-inspection/Unique%20%26%20Check%20Constraints%20Result.csv)
@@ -73,7 +73,9 @@ The work is split into **three delivery waves** so the most important work ships
 **API**
 - Add `GET /surveys/mine?status=CONFIRMED&page=1`. For the approved list, the server fixes the page size at **10** and filters by `status = 'CONFIRMED'` and `surveyor_id = currentUser`. Sort by `confirmed_at DESC NULLS LAST, id DESC` for newest approval first with a stable tie-breaker.
 - Return `items` (`id, response_code, unit_code, unit_name, district_name, status, submitted_at, confirmed_at, last_remarks`) and pagination metadata (`page`, `pageSize`, `total`, `totalPages`). Counts use the same owner and status filters.
-- Scope `GET /industrial-units` with the same district/user rules that Phase 8 adds. Add pagination now (`limit` default 50).
+- Return Home counters for approved, awaiting-review, and returned responses. `response_code` is null until Phase 5 adds formal IDs.
+- Until Phase 8's assignment table is installed, temporarily scope surveyors to units they created; users with review/view-all/admin permissions retain broad access. Phase 8 must replace reviewer-wide access with district scoping.
+- Add pagination to `GET /industrial-units` now (`limit` default 50; maximum 100).
 - Add a partial index on `survey_responses (surveyor_id, confirmed_at DESC NULLS LAST, id DESC) WHERE status = 'CONFIRMED'`.
 
 **Mobile**
@@ -88,7 +90,7 @@ The work is split into **three delivery waves** so the most important work ships
 - Delete the `/admin` route, the Admin tab, and [AdminPage.tsx](../frontend/src/pages/AdminPage.tsx). Keep the `/auth/register` and `/auth/users` endpoints for the Dashboard.
 
 ### Phase 4 — Rejection flow with a required reason (R5) · 2.5 h
-**Database (`migration_17_review_cycle.sql`)**
+**Database (`migration_18_review_cycle.sql`)**
 - `survey_responses`: add `revision int NOT NULL DEFAULT 1`, `rejection_reason text`, `rejected_by uuid`, `rejected_at timestamptz`, and `assigned_supervisor_id uuid` (used by Phase 8).
 - `CHECK (status <> 'REJECTED' OR rejection_reason IS NOT NULL)`.
 - `unit_approval_log`: add `revision int`. Every approve or reject records the reason and the revision. This gives a full history thread.
@@ -118,7 +120,7 @@ The work is split into **three delivery waves** so the most important work ships
 - Codes **never change**, even if the PSIC is edited after a rejection. The code records the classification at registration time.
 - UUIDs stay as primary and foreign keys. Codes are display and search keys with a `UNIQUE` index.
 
-**Database (`migration_18_formal_ids.sql`)**
+**Database (`migration_19_formal_ids.sql`)**
 - `districts`: add nullable `short_code char(3) UNIQUE`. Validate that each CSV row matches exactly one database district and that the codes are unique and three uppercase letters. Stop the mapping load with a clear error for invalid CSV rows; database districts outside the file remain unmapped.
 - Add table `unit_code_counters(district_id int PK, last_no int NOT NULL)`. Assign the next number atomically with `INSERT … ON CONFLICT (district_id) DO UPDATE SET last_no = unit_code_counters.last_no + 1 RETURNING last_no`.
 - `CREATE SEQUENCE survey_response_code_seq`. Add `survey_responses.response_code varchar(12) UNIQUE`.
@@ -160,7 +162,7 @@ The work is split into **three delivery waves** so the most important work ships
 ### Phase 8 — District-based user hierarchy (R9) · 1 day
 District is the main key for assigning, routing, and monitoring work.
 
-**Database (`migration_19_district_assignments.sql`)**
+**Database (`migration_20_district_assignments.sql`)**
 ```
 user_district_assignments
   id bigserial PK
@@ -276,11 +278,12 @@ Render supports both SSE and WebSockets. On Render Free, handle interruptions by
 
 | File | Content |
 |---|---|
-| `database/migration_17_review_cycle.sql` | Revision and rejection fields, reason CHECK, `unit_approval_log.revision`, partial index for the approved-surveys list |
-| `database/migration_18_formal_ids.sql` | `districts.short_code` + load from CSV, `unit_code_counters`, `survey_response_code_seq`, `response_code`, CHECKs, backfill |
-| `database/migration_19_district_assignments.sql` | `user_district_assignments`, `survey_responses.district_id / assigned_supervisor_id` |
-| `database/migration_20_rbac_notifications.sql` | New permission codes, `user_permissions`, `notifications` |
-| `database/migration_21_complaints.sql` | `complaints`, `complaint_attachments`, `complaint_comments`, `complaint_code` sequence |
+| `database/migration_17_approved_surveys_index.sql` | Partial index for the approved-surveys list |
+| `database/migration_18_review_cycle.sql` | Revision and rejection fields, reason CHECK, `unit_approval_log.revision` |
+| `database/migration_19_formal_ids.sql` | `districts.short_code` + load from CSV, `unit_code_counters`, `survey_response_code_seq`, `response_code`, CHECKs, backfill |
+| `database/migration_20_district_assignments.sql` | `user_district_assignments`, `survey_responses.district_id / assigned_supervisor_id` |
+| `database/migration_21_rbac_notifications.sql` | New permission codes, `user_permissions`, `notifications` |
+| `database/migration_22_complaints.sql` | `complaints`, `complaint_attachments`, `complaint_comments`, `complaint_code` sequence |
 
 New or changed endpoints: `GET /surveys/mine`, `GET /surveys/returned`, `POST /industrial-units/:id/reject` (reason required), `POST /sync` (resubmission), `POST /auth/change-password`, `GET /auth/me` (+districts, effective permissions), `/admin/assignments*`, `/admin/districts/:id/{team,progress}`, `/admin/roles/:id/permissions`, `/notifications*`, `/notifications/stream`, `/complaints*`, `GET /health`.
 
