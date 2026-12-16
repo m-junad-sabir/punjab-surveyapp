@@ -25,24 +25,62 @@ let IndustrialUnitService = class IndustrialUnitService {
         this.unitRepo = unitRepo;
         this.dataSource = dataSource;
     }
-    async findAll(user, rawPage, rawLimit, rawStatus) {
+    async findAll(user, rawPage, rawLimit, rawStatus, rawSearch) {
         const page = this.parsePositiveInteger(rawPage, 1, 'page');
         const limit = this.parsePositiveInteger(rawLimit, UNIT_PAGE_SIZE, 'limit', MAX_UNIT_PAGE_SIZE);
         const status = rawStatus?.trim().toUpperCase();
         if (status && !UNIT_STATUSES.includes(status)) {
             throw new common_1.BadRequestException(`Unsupported industrial-unit status: ${rawStatus}`);
         }
+        const search = rawSearch?.trim();
+        if (search && search.length > 100) {
+            throw new common_1.BadRequestException('Search must be 100 characters or fewer.');
+        }
         const ownerScope = this.canViewAllUnits(user) ? {} : { created_by: user.user_id };
+        const matchingIds = search
+            ? await this.dataSource.query(`SELECT unit.id
+           FROM industrial_units unit
+          WHERE unit.unit_code ILIKE $1
+             OR EXISTS (
+               SELECT 1 FROM survey_responses response
+                WHERE response.unit_id = unit.id
+                  AND response.response_code ILIKE $1
+             )`, [`%${search}%`])
+            : null;
         const where = {
             ...ownerScope,
             ...(status ? { approval_status: status } : {}),
+            ...(matchingIds ? { id: (0, typeorm_2.In)(matchingIds.map(({ id }) => id)) } : {}),
         };
-        const [items, total] = await this.unitRepo.findAndCount({
-            where,
-            order: { created_at: 'DESC', id: 'DESC' },
-            skip: (page - 1) * limit,
-            take: limit,
-        });
+        let units;
+        let total;
+        if (matchingIds && matchingIds.length === 0) {
+            units = [];
+            total = 0;
+        }
+        else {
+            [units, total] = await this.unitRepo.findAndCount({
+                where,
+                order: { created_at: 'DESC', id: 'DESC' },
+                skip: (page - 1) * limit,
+                take: limit,
+            });
+        }
+        const responseCodes = units.length
+            ? await this.dataSource.query(`SELECT DISTINCT ON (response.unit_id)
+                response.unit_id, response.response_code
+           FROM survey_responses response
+          WHERE response.unit_id = ANY($1::uuid[])
+            AND response.response_code IS NOT NULL
+          ORDER BY response.unit_id,
+                   COALESCE(response.submitted_at, response.started_at) DESC,
+                   response.id DESC`, [units.map((unit) => unit.id)])
+            : [];
+        const responseCodeByUnit = new Map(responseCodes.map(({ unit_id, response_code }) => [unit_id, response_code]));
+        const items = units.map((unit) => ({
+            ...unit,
+            response_code: responseCodeByUnit.get(unit.id) ?? null,
+        }));
         const pendingCount = await this.unitRepo.count({
             where: { ...ownerScope, approval_status: 'PENDING' },
         });
@@ -72,7 +110,12 @@ let IndustrialUnitService = class IndustrialUnitService {
         const unit = await this.unitRepo.findOne({ where });
         if (!unit)
             throw new common_1.NotFoundException(`Industrial unit ${unitId} not found`);
-        return unit;
+        const responseRows = await this.dataSource.query(`SELECT response_code
+         FROM survey_responses
+        WHERE unit_id = $1 AND response_code IS NOT NULL
+        ORDER BY COALESCE(submitted_at, started_at) DESC, id DESC
+        LIMIT 1`, [unitId]);
+        return { ...unit, response_code: responseRows[0]?.response_code ?? null };
     }
     canViewAllUnits(user) {
         return (user.permissions ?? []).some((permission) => ['SURVEY_CONFIRM', 'SURVEY_VIEW_ALL', 'USER_CREATE'].includes(permission));

@@ -369,6 +369,13 @@ describe('Section G sync', () => {
       if (sql.includes('SELECT id FROM measurement_units')) {
         return (parameters[0] as number[]).filter((id) => [1, 99].includes(id)).map((id) => ({ id }));
       }
+      if (sql.includes('SELECT unit.unit_code')) return [{
+        unit_code: null, mapped_district_id: 1, short_code: 'LHE',
+        district_name: 'Lahore', psic_code: '1311', psic_class_text: null,
+      }];
+      if (sql.includes("nextval('industrial_unit_code_seq')")) return [{ sequence_no: '1' }];
+      if (sql.includes('UPDATE industrial_units SET unit_code')) return [{ unit_code: 'PIU_1311_LHE_00001' }];
+      if (sql.includes("nextval('survey_response_code_seq')")) return [{ sequence_no: 1 }];
       return base.query(sql, parameters);
     });
     const transaction = {

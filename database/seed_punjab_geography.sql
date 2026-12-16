@@ -26,46 +26,48 @@ SELECT p.id, v.code, v.name FROM (VALUES
 ) AS v(code, name) JOIN provinces p ON p.code = 'PB'
 ON CONFLICT (code) DO UPDATE SET province_id = EXCLUDED.province_id, name = EXCLUDED.name;
 
-INSERT INTO districts (division_id, code, name)
-SELECT dv.id, v.code, v.name FROM (VALUES
-  ('PB-D01', 'Attock', 'PB-DIV-RAW'),
-  ('PB-D02', 'Bahawalnagar', 'PB-DIV-BAH'),
-  ('PB-D03', 'Bahawalpur', 'PB-DIV-BAH'),
-  ('PB-D04', 'Bhakkar', 'PB-DIV-SAR'),
-  ('PB-D05', 'Chakwal', 'PB-DIV-RAW'),
-  ('PB-D06', 'Chiniot', 'PB-DIV-FAI'),
-  ('PB-D07', 'Dera Ghazi Khan', 'PB-DIV-DER'),
-  ('PB-D08', 'Faisalabad', 'PB-DIV-FAI'),
-  ('PB-D09', 'Gujranwala', 'PB-DIV-GUJ'),
-  ('PB-D10', 'Gujrat', 'PB-DIV-GUJ'),
-  ('PB-D11', 'Hafizabad', 'PB-DIV-GUJ'),
-  ('PB-D12', 'Jhang', 'PB-DIV-FAI'),
-  ('PB-D13', 'Jhelum', 'PB-DIV-RAW'),
-  ('PB-D14', 'Kasur', 'PB-DIV-LAH'),
-  ('PB-D15', 'Khanewal', 'PB-DIV-MUL'),
-  ('PB-D16', 'Khushab', 'PB-DIV-SAR'),
-  ('PB-D17', 'Lahore', 'PB-DIV-LAH'),
-  ('PB-D18', 'Layyah', 'PB-DIV-DER'),
-  ('PB-D19', 'Lodhran', 'PB-DIV-MUL'),
-  ('PB-D20', 'Mandi Bahauddin', 'PB-DIV-GUJ'),
-  ('PB-D21', 'Mianwali', 'PB-DIV-SAR'),
-  ('PB-D22', 'Multan', 'PB-DIV-MUL'),
-  ('PB-D23', 'Muzaffargarh', 'PB-DIV-DER'),
-  ('PB-D24', 'Nankana Sahib', 'PB-DIV-LAH'),
-  ('PB-D25', 'Narowal', 'PB-DIV-GUJ'),
-  ('PB-D26', 'Okara', 'PB-DIV-SAH'),
-  ('PB-D27', 'Pakpattan', 'PB-DIV-SAH'),
-  ('PB-D28', 'Rahim Yar Khan', 'PB-DIV-BAH'),
-  ('PB-D29', 'Rajanpur', 'PB-DIV-DER'),
-  ('PB-D30', 'Rawalpindi', 'PB-DIV-RAW'),
-  ('PB-D31', 'Sahiwal', 'PB-DIV-SAH'),
-  ('PB-D32', 'Sargodha', 'PB-DIV-SAR'),
-  ('PB-D33', 'Sheikhupura', 'PB-DIV-LAH'),
-  ('PB-D34', 'Sialkot', 'PB-DIV-GUJ'),
-  ('PB-D35', 'Toba Tek Singh', 'PB-DIV-FAI'),
-  ('PB-D36', 'Vehari', 'PB-DIV-MUL')
-) AS v(code, name, division_code) JOIN divisions dv ON dv.code = v.division_code
-ON CONFLICT (code) DO UPDATE SET division_id = EXCLUDED.division_id, name = EXCLUDED.name;
+INSERT INTO districts (division_id, code, name, short_code)
+SELECT dv.id, v.code, v.name, v.short_code FROM (VALUES
+  ('PB-D01', 'Attock', 'PB-DIV-RAW', 'ATG'),
+  ('PB-D02', 'Bahawalnagar', 'PB-DIV-BAH', 'WGB'),
+  ('PB-D03', 'Bahawalpur', 'PB-DIV-BAH', 'BHV'),
+  ('PB-D04', 'Bhakkar', 'PB-DIV-SAR', 'BKR'),
+  ('PB-D05', 'Chakwal', 'PB-DIV-RAW', 'CKW'),
+  ('PB-D06', 'Chiniot', 'PB-DIV-FAI', 'CNT'),
+  ('PB-D07', 'Dera Ghazi Khan', 'PB-DIV-DER', 'DEA'),
+  ('PB-D08', 'Faisalabad', 'PB-DIV-FAI', 'LYP'),
+  ('PB-D09', 'Gujranwala', 'PB-DIV-GUJ', 'GRW'),
+  ('PB-D10', 'Gujrat', 'PB-DIV-GUJ', 'GRT'),
+  ('PB-D11', 'Hafizabad', 'PB-DIV-GUJ', 'HFD'),
+  ('PB-D12', 'Jhang', 'PB-DIV-FAI', 'JNG'),
+  ('PB-D13', 'Jhelum', 'PB-DIV-RAW', 'JMR'),
+  ('PB-D14', 'Kasur', 'PB-DIV-LAH', 'KUS'),
+  ('PB-D15', 'Khanewal', 'PB-DIV-MUL', 'KWL'),
+  ('PB-D16', 'Khushab', 'PB-DIV-SAR', 'KHB'),
+  ('PB-D17', 'Lahore', 'PB-DIV-LAH', 'LHE'),
+  ('PB-D18', 'Layyah', 'PB-DIV-DER', 'LYH'),
+  ('PB-D19', 'Lodhran', 'PB-DIV-MUL', 'LON'),
+  ('PB-D20', 'Mandi Bahauddin', 'PB-DIV-GUJ', 'MBD'),
+  ('PB-D21', 'Mianwali', 'PB-DIV-SAR', 'MWD'),
+  ('PB-D22', 'Multan', 'PB-DIV-MUL', 'MUX'),
+  ('PB-D23', 'Muzaffargarh', 'PB-DIV-DER', 'MZJ'),
+  ('PB-D24', 'Nankana Sahib', 'PB-DIV-LAH', 'NNS'),
+  ('PB-D25', 'Narowal', 'PB-DIV-GUJ', 'NRW'),
+  ('PB-D26', 'Okara', 'PB-DIV-SAH', 'OKR'),
+  ('PB-D27', 'Pakpattan', 'PB-DIV-SAH', 'PKN'),
+  ('PB-D28', 'Rahim Yar Khan', 'PB-DIV-BAH', 'RYK'),
+  ('PB-D29', 'Rajanpur', 'PB-DIV-DER', 'RJP'),
+  ('PB-D30', 'Rawalpindi', 'PB-DIV-RAW', 'RWP'),
+  ('PB-D31', 'Sahiwal', 'PB-DIV-SAH', 'SWN'),
+  ('PB-D32', 'Sargodha', 'PB-DIV-SAR', 'SGI'),
+  ('PB-D33', 'Sheikhupura', 'PB-DIV-LAH', 'SKP'),
+  ('PB-D34', 'Sialkot', 'PB-DIV-GUJ', 'SKT'),
+  ('PB-D35', 'Toba Tek Singh', 'PB-DIV-FAI', 'TTS'),
+  ('PB-D36', 'Vehari', 'PB-DIV-MUL', 'VHR')
+) AS v(code, name, division_code, short_code) JOIN divisions dv ON dv.code = v.division_code
+ON CONFLICT (code) DO UPDATE
+  SET division_id = EXCLUDED.division_id, name = EXCLUDED.name,
+      short_code = COALESCE(districts.short_code, EXCLUDED.short_code);
 
 INSERT INTO tehsils (district_id, code, name)
 SELECT d.id, v.code, v.name FROM (VALUES

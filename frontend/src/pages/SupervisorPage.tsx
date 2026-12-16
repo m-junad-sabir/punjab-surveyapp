@@ -13,8 +13,9 @@ export default function SupervisorPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
+  const [search, setSearch] = useState('');
 
-  const load = async (targetPage = page, targetFilter = filter) => {
+  const load = async (targetPage = page, targetFilter = filter, targetSearch = search) => {
     if (!isOnline) { setLoading(false); return; }
     setLoading(true);
     setError('');
@@ -24,7 +25,7 @@ export default function SupervisorPage() {
         : targetFilter === 'verified'
           ? 'CONFIRMED'
           : undefined;
-      const result = await api.units.list(targetPage, 50, status);
+      const result = await api.units.list(targetPage, 50, status, targetSearch.trim());
       const lastPage = Math.max(result.total_pages, 1);
       if (targetPage > lastPage) {
         setPage(lastPage);
@@ -40,7 +41,10 @@ export default function SupervisorPage() {
     }
   };
 
-  useEffect(() => { void load(page, filter); }, [isOnline, page, filter]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(page, filter, search); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [isOnline, page, filter, search]);
 
   return (
     <div>
@@ -78,6 +82,20 @@ export default function SupervisorPage() {
         ))}
       </div>
 
+      <div style={{ marginBottom: 16 }}>
+        <input
+          className="form-input"
+          type="search"
+          aria-label="Search by unit or response ID"
+          placeholder="Search PIU unit ID or PIS response ID"
+          value={search}
+          onChange={(event) => {
+            setPage(1);
+            setSearch(event.target.value);
+          }}
+        />
+      </div>
+
       {loading ? (
         <div className="loading-center"><div className="spinner" /><span>Loading units…</span></div>
       ) : units.length === 0 ? (
@@ -105,7 +123,8 @@ export default function SupervisorPage() {
                     </span>
                   </div>
                   <div className="text-small text-muted" style={{ marginTop: 4 }}>
-                    <span>{unit.unit_code ?? '—'}</span>
+                    <span>{unit.unit_code ?? 'Unit ID pending district code'}</span>
+                    {unit.response_code && <span> · {unit.response_code}</span>}
                     <span> • {new Date(unit.created_at).toLocaleDateString()}</span>
                   </div>
                 </div>

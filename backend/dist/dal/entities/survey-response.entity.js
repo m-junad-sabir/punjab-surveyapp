@@ -19,6 +19,10 @@ __decorate([
     __metadata("design:type", String)
 ], SurveyResponse.prototype, "id", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ length: 12, nullable: true, unique: true }),
+    __metadata("design:type", String)
+], SurveyResponse.prototype, "response_code", void 0);
+__decorate([
     (0, typeorm_1.Column)(),
     __metadata("design:type", Number)
 ], SurveyResponse.prototype, "form_id", void 0);

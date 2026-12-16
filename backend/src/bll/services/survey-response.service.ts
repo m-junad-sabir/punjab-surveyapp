@@ -35,6 +35,8 @@ export interface ReturnedSurveyItem {
   response_id: string;
   unit_id: string;
   unit_name: string;
+  response_code: string | null;
+  unit_code: string | null;
   revision: number;
   rejection_reason: string;
   rejected_by_name: string | null;
@@ -66,6 +68,7 @@ export class SurveyResponseService {
   async listReturnedForSurveyor(surveyorId: string): Promise<ReturnedSurveyItem[]> {
     return this.dataSource.query(
       `SELECT sr.id AS response_id, sr.unit_id, iu.name AS unit_name, sr.revision,
+              sr.response_code, iu.unit_code,
               sr.rejection_reason, u.full_name AS rejected_by_name,
               sr.rejected_at, sr.rejection_section_code
          FROM survey_responses sr
@@ -104,7 +107,7 @@ export class SurveyResponseService {
     };
 
     const items: ApprovedSurveyItem[] = await this.dataSource.query(
-      `SELECT sr.id, NULL::varchar AS response_code, iu.unit_code, iu.name AS unit_name,
+      `SELECT sr.id, sr.response_code, iu.unit_code, iu.name AS unit_name,
               iu.district_name, 'CONFIRMED'::varchar AS status, sr.submitted_at,
               COALESCE(sr.confirmed_at, log.acted_at) AS confirmed_at,
               log.remarks AS last_remarks

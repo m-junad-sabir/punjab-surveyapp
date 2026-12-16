@@ -11,6 +11,9 @@ export class SurveyResponse {
   @PrimaryColumn('uuid')
   id: string;
 
+  @Column({ length: 12, nullable: true, unique: true })
+  response_code: string | null;
+
   @Column()
   form_id: number;
 

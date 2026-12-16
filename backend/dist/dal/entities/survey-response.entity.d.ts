@@ -1,5 +1,6 @@
 export declare class SurveyResponse {
     id: string;
+    response_code: string | null;
     form_id: number;
     unit_id: string;
     surveyor_id: string;

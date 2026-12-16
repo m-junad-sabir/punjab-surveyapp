@@ -4,6 +4,7 @@ import type {
   IndustrialUnitPage,
   ReturnedResponsePayload,
   ReturnedSurveyItem,
+  SyncResponse,
   SurveyForm,
   User,
 } from '../types';
@@ -111,7 +112,7 @@ export const api = {
   sync: {
     /** POST /sync — requires SYNC_DATA permission */
     push: (payload: { device_id: string; responses: any[] }) =>
-      request<any>('POST', '/sync', payload),
+      request<SyncResponse>('POST', '/sync', payload),
 
     getReturnedResponse: (responseId: string) =>
       request<ReturnedResponsePayload>('GET', `/sync/${encodeURIComponent(responseId)}`),
@@ -189,10 +190,10 @@ export const api = {
   // ── Industrial Units ─────────────────────────────────────────
   units: {
     /** GET /industrial-units — paginated and scoped by the caller's permissions */
-    list: (page = 1, limit = 50, status?: IndustrialUnit['approval_status']) =>
+    list: (page = 1, limit = 50, status?: IndustrialUnit['approval_status'], search?: string) =>
       request<IndustrialUnitPage>(
         'GET',
-        `/industrial-units?page=${page}&limit=${limit}${status ? `&status=${encodeURIComponent(status)}` : ''}`,
+        `/industrial-units?page=${page}&limit=${limit}${status ? `&status=${encodeURIComponent(status)}` : ''}${search ? `&search=${encodeURIComponent(search)}` : ''}`,
       ),
 
     /** GET /industrial-units/:id */

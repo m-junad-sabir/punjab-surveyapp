@@ -43,8 +43,8 @@ let IndustrialUnitController = class IndustrialUnitController {
     constructor(unitService) {
         this.unitService = unitService;
     }
-    async findAll(user, page, limit, status) {
-        return this.unitService.findAll(user, page, limit, status);
+    async findAll(user, page, limit, status, search) {
+        return this.unitService.findAll(user, page, limit, status, search);
     }
     async findOne(id, user) {
         return this.unitService.findOne(id, user);
@@ -63,8 +63,9 @@ __decorate([
     __param(1, (0, common_1.Query)('page')),
     __param(2, (0, common_1.Query)('limit')),
     __param(3, (0, common_1.Query)('status')),
+    __param(4, (0, common_1.Query)('search')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, String, String, String]),
+    __metadata("design:paramtypes", [Object, String, String, String, String]),
     __metadata("design:returntype", Promise)
 ], IndustrialUnitController.prototype, "findAll", null);
 __decorate([

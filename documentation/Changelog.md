@@ -2,6 +2,20 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-16 — Workplan 4 Phase 5: formal IDs
+
+### Added
+
+- Added rerunnable migration 19 to map the 36 supplied district short codes, backfill unit and response IDs, and report unmapped districts.
+- Sync now assigns stable `PIU_<PSIC>_<DST>_<NNNNN>` unit codes from one Punjab-wide sequence, separate from the global `PIS_<NNNNN>` response sequence. Unmapped districts do not block response sync or consume a unit number.
+- Added formal-code search to the review queue and returned both codes in sync results and survey/unit list/detail responses.
+- Added formal IDs or pending-ID states to survey cards, the review queue, survey PDFs, and the questionnaire.
+
+### Validation
+
+- Backend Jest passed (16 suites, 209 tests); backend build and both TypeScript checks passed. Frontend build passed; 75 of 76 frontend tests passed, with the login-branding assertion still failing. Migration execution remains owner-managed.
+- The Punjab-wide correction passed 95 focused backend tests and a TypeScript check. Disposable PostgreSQL verified cross-district backfill, concurrent allocation, migration reruns, and preservation of issued codes.
+
 ## 2026-12-15 — Workplan 4 Phase 2: survey lists
 
 ### Added

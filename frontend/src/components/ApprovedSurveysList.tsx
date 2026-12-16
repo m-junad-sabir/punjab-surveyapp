@@ -120,9 +120,10 @@ export default function ApprovedSurveysList({ userId, isOnline, responses }: Pro
           <div className="list-item-body">
             <div className="list-item-title truncate">{item.unit_name}</div>
             <div className="list-item-sub">
-              {[item.unit_code, item.district_name].filter(Boolean).join(' · ')}
-              {item.confirmed_at && `${item.unit_code || item.district_name ? ' · ' : ''}Approved ${new Date(item.confirmed_at).toLocaleDateString()}`}
-              {item.response_code && ` · ${item.response_code}`}
+              {item.unit_code ?? 'Unit ID pending district code'}
+              {item.district_name && ` · ${item.district_name}`}
+              {item.confirmed_at && ` · Approved ${new Date(item.confirmed_at).toLocaleDateString()}`}
+              {` · ${item.response_code ?? 'Response ID pending sync'}`}
             </div>
           </div>
           <span className="chip chip-success">Approved</span>

@@ -69,8 +69,11 @@ CREATE TABLE districts (
   division_id integer NOT NULL REFERENCES divisions(id),
   code varchar(10) NOT NULL UNIQUE,
   name varchar(80) NOT NULL,
+  short_code char(3) CHECK (short_code IS NULL OR btrim(short_code::text) ~ '^[A-Z]{3}$'),
   geom geometry(MultiPolygon,4326)
 );
+
+CREATE UNIQUE INDEX idx_districts_short_code_unique ON districts (short_code);
 
 -- Fourth level. Filtered by the chosen district.
 CREATE TABLE tehsils (
@@ -236,10 +239,14 @@ CREATE TABLE industrial_clusters (
   geom geometry(MultiPolygon,4326)
 );
 
+CREATE SEQUENCE industrial_unit_code_seq AS integer;
+
 -- Master list of establishments. All of Section A lives here.
 CREATE TABLE industrial_units (
   id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
-  unit_code varchar(30) UNIQUE,
+  unit_code varchar(30) UNIQUE
+    CONSTRAINT industrial_units_unit_code_format_check
+    CHECK (unit_code IS NULL OR unit_code ~ '^PIU_[0-9A-Z]{1,6}_[A-Z]{3}_[0-9]{5,}$'),
   name text NOT NULL,
   establishment_year smallint CHECK (establishment_year BETWEEN 1800 AND 2100),
   location geometry(Point,4326),
@@ -309,8 +316,13 @@ CREATE TABLE unit_associated_establishments (
 
 -- ===== M6: Survey Capture & Approval =====
 -- One survey visit to one establishment. Hub table: every section hangs off this.
+CREATE SEQUENCE survey_response_code_seq;
+
 CREATE TABLE survey_responses (
   id uuid NOT NULL PRIMARY KEY,
+  response_code varchar(12)
+    CONSTRAINT survey_responses_response_code_format_check
+    CHECK (response_code IS NULL OR response_code ~ '^PIS_[0-9]{5,}$'),
   form_id integer NOT NULL REFERENCES survey_forms(id),
   unit_id uuid NOT NULL REFERENCES industrial_units(id),
   surveyor_id uuid NOT NULL REFERENCES users(id),
@@ -337,6 +349,9 @@ CREATE TABLE survey_responses (
   CONSTRAINT survey_responses_rejection_reason_check
     CHECK (status <> 'REJECTED' OR NULLIF(BTRIM(rejection_reason), '') IS NOT NULL)
 );
+
+CREATE UNIQUE INDEX idx_survey_responses_response_code_unique
+  ON survey_responses (response_code);
 
 -- A-i(a): people interviewed during this survey visit.
 CREATE TABLE response_interviewees (

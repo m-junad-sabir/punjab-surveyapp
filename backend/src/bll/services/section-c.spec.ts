@@ -77,6 +77,13 @@ describe('Section C sync and persistence', () => {
         return parameters[0] === 50 ? [{ id: 50, code: '1701', description: 'Sugar' }] : [];
       }
       if (sql.includes('INSERT INTO products')) return [{ id: nextProductId++ }];
+      if (sql.includes('SELECT unit.unit_code')) return [{
+        unit_code: null, mapped_district_id: 1, short_code: 'LHE',
+        district_name: 'Lahore', psic_code: '1311', psic_class_text: null,
+      }];
+      if (sql.includes("nextval('industrial_unit_code_seq')")) return [{ sequence_no: '1' }];
+      if (sql.includes('UPDATE industrial_units SET unit_code')) return [{ unit_code: 'PIU_1311_LHE_00001' }];
+      if (sql.includes("nextval('survey_response_code_seq')")) return [{ sequence_no: 1 }];
       return [];
     });
     const trx = {

@@ -23,6 +23,8 @@ export declare class SyncController {
         response_id: string;
         unit_id: string;
         unit_name: string;
+        response_code: string;
+        unit_code: string;
         form_id: number;
         device_id: string;
         gps_lat: number;

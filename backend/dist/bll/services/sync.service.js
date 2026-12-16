@@ -25,6 +25,7 @@ const section_h_1 = require("./section-h");
 const section_i_j_1 = require("./section-i-j");
 const section_k_1 = require("./section-k");
 const sync_validation_1 = require("./sync-validation");
+const formal_ids_1 = require("./formal-ids");
 const survey_questionnaire_1 = require("./survey-questionnaire");
 const survey_response_writer_1 = require("./survey-response-writer");
 function nameSimilarity(a, b) {
@@ -164,6 +165,7 @@ let SyncService = class SyncService {
     }
     async getReturnedResponse(responseId, surveyorId) {
         const rows = await this.dataSource.query(`SELECT sr.id AS response_id, sr.unit_id, sr.form_id, sr.device_id,
+              sr.response_code, iu.unit_code, iu.name AS unit_name,
               sr.gps_lat, sr.gps_lng, sr.gps_accuracy_m, sr.started_at,
               sr.submitted_at, sr.revision, sr.rejection_reason,
               u.full_name AS rejected_by_name, sr.rejected_at,
@@ -182,6 +184,8 @@ let SyncService = class SyncService {
             response_id: response.response_id,
             unit_id: response.unit_id,
             unit_name: response.unit_name,
+            response_code: response.response_code,
+            unit_code: response.unit_code,
             form_id: response.form_id,
             device_id: response.device_id,
             gps_lat: response.gps_lat,
@@ -261,11 +265,15 @@ let SyncService = class SyncService {
                     });
                     const isResubmission = existing?.status === 'REJECTED' && existing.surveyor_id === user_id;
                     if (existing && !isResubmission) {
+                        const units = await trx.query('SELECT unit_code FROM industrial_units WHERE id = $1', [existing.unit_id]);
                         return {
                             response_id: resp.response_id,
                             status: 'already_synced',
                             is_duplicate: false,
                             message: 'Response was already synced.',
+                            response_code: existing.response_code ?? null,
+                            unit_code: units[0]?.unit_code ?? null,
+                            unit_code_pending_reason: null,
                         };
                     }
                     if (isResubmission && resp.unit_id && resp.unit_id !== existing.unit_id) {
@@ -396,9 +404,12 @@ let SyncService = class SyncService {
                     if (existingUnitId) {
                         await (0, survey_response_writer_1.updateExistingUnitCapitalInvestment)(trx, linkedUnitId, answers);
                     }
+                    const unitCodeResult = await (0, formal_ids_1.assignUnitCode)(trx, linkedUnitId);
+                    const responseCode = await (0, formal_ids_1.assignResponseCode)(trx, existing?.response_code);
                     const surveyResp = trx.create(survey_response_entity_1.SurveyResponse, {
                         ...(existing ?? {}),
                         id: resp.response_id,
+                        response_code: responseCode,
                         form_id: resp.form_id,
                         unit_id: linkedUnitId,
                         surveyor_id: user_id,
@@ -447,11 +458,16 @@ let SyncService = class SyncService {
                         status: (isDuplicate ? 'duplicate_flagged' : 'synced'),
                         is_duplicate: isDuplicate,
                         revision: surveyResp.revision,
+                        response_code: responseCode,
+                        unit_code: unitCodeResult.unit_code,
+                        unit_code_pending_reason: unitCodeResult.unit_code_pending_reason,
                         message: isDuplicate
                             ? `Duplicate flagged — ${matchReason}. Held for supervisor review.`
                             : isResubmission
                                 ? `Returned survey resubmitted as revision ${surveyResp.revision}.`
-                                : 'Response synced successfully.',
+                                : unitCodeResult.unit_code_pending_reason
+                                    ? `Response synced successfully. Unit ID pending district code: ${unitCodeResult.unit_code_pending_reason}`
+                                    : 'Response synced successfully.',
                     };
                 });
                 results.push(result);
@@ -464,6 +480,9 @@ let SyncService = class SyncService {
                     status: 'failed',
                     is_duplicate: false,
                     message: err?.message ?? 'Unexpected error during sync.',
+                    response_code: null,
+                    unit_code: null,
+                    unit_code_pending_reason: null,
                 });
             }
         }

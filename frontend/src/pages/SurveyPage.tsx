@@ -2101,6 +2101,9 @@ export default function SurveyPage() {
     startedAt: string;
     createdAt: string;
     unitId?: string;
+    responseCode?: string | null;
+    unitCode?: string | null;
+    unitCodePendingReason?: string | null;
     revision?: number;
     rejectionReason?: string | null;
     rejectedByName?: string | null;
@@ -2125,6 +2128,9 @@ export default function SurveyPage() {
 
     return {
       response_id: responseId,
+      response_code: metadataRef.current.responseCode,
+      unit_code: metadataRef.current.unitCode,
+      unit_code_pending_reason: metadataRef.current.unitCodePendingReason,
       form_id: form.form_id,
       unit_id: metadataRef.current.unitId,
       surveyor_id: user.user_id,
@@ -2233,6 +2239,9 @@ export default function SurveyPage() {
         startedAt: r.started_at,
         createdAt: r.created_at,
         unitId: r.unit_id,
+        responseCode: r.response_code,
+        unitCode: r.unit_code,
+        unitCodePendingReason: r.unit_code_pending_reason,
         revision: r.revision,
         rejectionReason: r.rejection_reason,
         rejectedByName: r.rejected_by_name,
@@ -2615,6 +2624,14 @@ export default function SurveyPage() {
           {savedAt
             ? `Saved ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}${dirty ? ' · Unsaved changes' : ''}`
             : dirty ? 'Unsaved changes' : 'No changes to save'}
+        </div>
+        <div className="text-small text-muted" style={{ marginBottom: 8 }}>
+          Unit ID: {metadataRef.current.unitCode ?? (
+            metadataRef.current.unitCodePendingReason
+              ? 'pending district code'
+              : metadataRef.current.unitId ? 'not cached' : 'pending sync'
+          )}
+          {' · '}Response ID: {metadataRef.current.responseCode ?? (metadataRef.current.unitId ? 'not cached' : 'pending sync')}
         </div>
         {saveError && <div className="alert alert-error" role="alert" style={{ marginBottom: 8 }}>{saveError}</div>}
         {rejection && (

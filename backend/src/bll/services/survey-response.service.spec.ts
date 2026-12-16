@@ -28,7 +28,7 @@ describe('SurveyResponseService.listApprovedForSurveyor', () => {
     expect(params).toEqual(['user-1', 10, 20]);
     expect(sql).toContain('sr.surveyor_id = $1');
     expect(sql).toMatch(/ORDER BY sr\.confirmed_at DESC NULLS LAST, sr\.id DESC/);
-    expect(sql).toContain('NULL::varchar AS response_code');
+    expect(sql).toContain('sr.response_code');
     expect(sql).toContain('log.remarks AS last_remarks');
     expect(query.mock.calls[0][1]).toEqual(['user-1']);
     expect(query.mock.calls[0][0]).toContain("sr.status IN ('RETURNED', 'REJECTED')");
@@ -55,6 +55,7 @@ describe('SurveyResponseService.listReturnedForSurveyor', () => {
     );
     expect(query.mock.calls[0][0]).toContain('u.full_name AS rejected_by_name');
     expect(query.mock.calls[0][0]).toContain('sr.rejection_section_code');
+    expect(query.mock.calls[0][0]).toContain('sr.response_code, iu.unit_code');
   });
 });
 
@@ -98,12 +99,13 @@ describe('IndustrialUnitService.findAll', () => {
       findAndCount: jest.fn().mockResolvedValue([items, 123]),
       count: jest.fn().mockResolvedValue(7),
     };
-    const service = new IndustrialUnitService(unitRepo as any, {} as DataSource);
+    const dataSource = { query: jest.fn().mockResolvedValue([]) };
+    const service = new IndustrialUnitService(unitRepo as any, dataSource as unknown as DataSource);
 
     const result = await service.findAll({ user_id: 'surveyor-1' }, '2', '25', 'PENDING');
 
     expect(result).toEqual({
-      items,
+      items: [{ ...items[0], response_code: null }],
       page: 2,
       limit: 25,
       total: 123,
@@ -126,7 +128,8 @@ describe('IndustrialUnitService.findAll', () => {
       findAndCount: jest.fn().mockResolvedValue([[], 0]),
       count: jest.fn().mockResolvedValue(0),
     };
-    const service = new IndustrialUnitService(unitRepo as any, {} as DataSource);
+    const dataSource = { query: jest.fn().mockResolvedValue([]) };
+    const service = new IndustrialUnitService(unitRepo as any, dataSource as unknown as DataSource);
 
     const result = await service.findAll({ user_id: 'supervisor-1', permissions: ['SURVEY_CONFIRM'] });
 
@@ -151,6 +154,38 @@ describe('IndustrialUnitService.findAll', () => {
     expect(unitRepo.findOne).toHaveBeenCalledWith({
       where: { id: 'unit-2', created_by: 'surveyor-1' },
     });
+  });
+
+  it('returns the latest response code from the unit detail lookup', async () => {
+    const unit = { id: 'unit-1', unit_code: 'PIU_1311_LHE_00042' };
+    const unitRepo = { findOne: jest.fn().mockResolvedValue(unit) };
+    const dataSource = { query: jest.fn().mockResolvedValue([{ response_code: 'PIS_00042' }]) };
+    const service = new IndustrialUnitService(unitRepo as any, dataSource as unknown as DataSource);
+
+    await expect(service.findOne('unit-1', { user_id: 'surveyor-1' }))
+      .resolves.toMatchObject({ ...unit, response_code: 'PIS_00042' });
+  });
+
+  it('searches by either formal code and adds the latest response code to unit cards', async () => {
+    const units = [{ id: 'unit-1', unit_code: 'PIU_1311_LHE_00042' }];
+    const unitRepo = {
+      findAndCount: jest.fn().mockResolvedValue([units, 1]),
+      count: jest.fn().mockResolvedValue(0),
+    };
+    const dataSource = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 'unit-1' }])
+        .mockResolvedValueOnce([{ unit_id: 'unit-1', response_code: 'PIS_00042' }]),
+    };
+    const service = new IndustrialUnitService(unitRepo as any, dataSource as unknown as DataSource);
+
+    await expect(service.findAll({ user_id: 'surveyor-1' }, undefined, undefined, undefined, 'PIS_00042'))
+      .resolves.toMatchObject({
+        items: [{ unit_code: 'PIU_1311_LHE_00042', response_code: 'PIS_00042' }],
+        total: 1,
+      });
+    expect(dataSource.query.mock.calls[0][0]).toContain('response.response_code ILIKE $1');
+    expect(dataSource.query.mock.calls[0][1]).toEqual(['%PIS_00042%']);
   });
 
   it.each([

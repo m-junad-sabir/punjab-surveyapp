@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import { IndustrialUnit } from '../../dal/entities/industrial-unit.entity';
 
 export interface ApproveRejectDto {
@@ -15,12 +15,16 @@ export interface IndustrialUnitListUser {
 }
 
 export interface IndustrialUnitPage {
-  items: IndustrialUnit[];
+  items: IndustrialUnitListItem[];
   page: number;
   limit: number;
   total: number;
   total_pages: number;
   pending_count: number;
+}
+
+export interface IndustrialUnitListItem extends IndustrialUnit {
+  response_code: string | null;
 }
 
 const UNIT_PAGE_SIZE = 50;
@@ -42,6 +46,7 @@ export class IndustrialUnitService {
     rawPage?: string,
     rawLimit?: string,
     rawStatus?: string,
+    rawSearch?: string,
   ): Promise<IndustrialUnitPage> {
     const page = this.parsePositiveInteger(rawPage, 1, 'page');
     const limit = this.parsePositiveInteger(rawLimit, UNIT_PAGE_SIZE, 'limit', MAX_UNIT_PAGE_SIZE);
@@ -49,18 +54,61 @@ export class IndustrialUnitService {
     if (status && !UNIT_STATUSES.includes(status as typeof UNIT_STATUSES[number])) {
       throw new BadRequestException(`Unsupported industrial-unit status: ${rawStatus}`);
     }
+    const search = rawSearch?.trim();
+    if (search && search.length > 100) {
+      throw new BadRequestException('Search must be 100 characters or fewer.');
+    }
 
     const ownerScope = this.canViewAllUnits(user) ? {} : { created_by: user.user_id };
+    const matchingIds = search
+      ? await this.dataSource.query<Array<{ id: string }>>(
+        `SELECT unit.id
+           FROM industrial_units unit
+          WHERE unit.unit_code ILIKE $1
+             OR EXISTS (
+               SELECT 1 FROM survey_responses response
+                WHERE response.unit_id = unit.id
+                  AND response.response_code ILIKE $1
+             )`,
+        [`%${search}%`],
+      )
+      : null;
     const where = {
       ...ownerScope,
       ...(status ? { approval_status: status } : {}),
+      ...(matchingIds ? { id: In(matchingIds.map(({ id }) => id)) } : {}),
     };
-    const [items, total] = await this.unitRepo.findAndCount({
-      where,
-      order: { created_at: 'DESC', id: 'DESC' },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    let units: IndustrialUnit[];
+    let total: number;
+    if (matchingIds && matchingIds.length === 0) {
+      units = [];
+      total = 0;
+    } else {
+      [units, total] = await this.unitRepo.findAndCount({
+        where,
+        order: { created_at: 'DESC', id: 'DESC' },
+        skip: (page - 1) * limit,
+        take: limit,
+      });
+    }
+    const responseCodes = units.length
+      ? await this.dataSource.query<Array<{ unit_id: string; response_code: string }>>(
+        `SELECT DISTINCT ON (response.unit_id)
+                response.unit_id, response.response_code
+           FROM survey_responses response
+          WHERE response.unit_id = ANY($1::uuid[])
+            AND response.response_code IS NOT NULL
+          ORDER BY response.unit_id,
+                   COALESCE(response.submitted_at, response.started_at) DESC,
+                   response.id DESC`,
+        [units.map((unit) => unit.id)],
+      )
+      : [];
+    const responseCodeByUnit = new Map(responseCodes.map(({ unit_id, response_code }) => [unit_id, response_code]));
+    const items = units.map((unit) => ({
+      ...unit,
+      response_code: responseCodeByUnit.get(unit.id) ?? null,
+    }));
     const pendingCount = await this.unitRepo.count({
       where: { ...ownerScope, approval_status: 'PENDING' },
     });
@@ -90,13 +138,21 @@ export class IndustrialUnitService {
     return parsed;
   }
 
-  async findOne(unitId: string, user?: IndustrialUnitListUser): Promise<IndustrialUnit> {
+  async findOne(unitId: string, user?: IndustrialUnitListUser): Promise<IndustrialUnitListItem> {
     const where = user && !this.canViewAllUnits(user)
       ? { id: unitId, created_by: user.user_id }
       : { id: unitId };
     const unit = await this.unitRepo.findOne({ where });
     if (!unit) throw new NotFoundException(`Industrial unit ${unitId} not found`);
-    return unit;
+    const responseRows: Array<{ response_code: string }> = await this.dataSource.query(
+      `SELECT response_code
+         FROM survey_responses
+        WHERE unit_id = $1 AND response_code IS NOT NULL
+        ORDER BY COALESCE(submitted_at, started_at) DESC, id DESC
+        LIMIT 1`,
+      [unitId],
+    );
+    return { ...unit, response_code: responseRows[0]?.response_code ?? null };
   }
 
   private canViewAllUnits(user: IndustrialUnitListUser): boolean {

@@ -91,7 +91,8 @@ export default function UnitDetailPage() {
     : 'badge-yellow';   // PENDING
 
   const rows: [string, string][] = [
-    ['Unit Code',        unit.unit_code ?? '—'],
+    ['Unit Code',        unit.unit_code ?? 'Unit ID pending district code'],
+    ['Response Code',    unit.response_code ?? '—'],
     ['Approval Status',  approvalStatus],
     ['GPS Accuracy',     unit.gps_accuracy_m ? `±${unit.gps_accuracy_m}m` : '—'],
     ['Province',         unit.province_id   ? `Province ${unit.province_id}`  : '—'],

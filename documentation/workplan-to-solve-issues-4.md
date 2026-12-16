@@ -73,7 +73,7 @@ The work is split into **three delivery waves** so the most important work ships
 **API**
 - Add `GET /surveys/mine?status=CONFIRMED&page=1`. For the approved list, the server fixes the page size at **10** and filters by `status = 'CONFIRMED'` and `surveyor_id = currentUser`. Sort by `confirmed_at DESC NULLS LAST, id DESC` for newest approval first with a stable tie-breaker.
 - Return `items` (`id, response_code, unit_code, unit_name, district_name, status, submitted_at, confirmed_at, last_remarks`) and pagination metadata (`page`, `pageSize`, `total`, `totalPages`). Counts use the same owner and status filters.
-- Return Home counters for approved, awaiting-review, and returned responses. `response_code` is null until Phase 5 adds formal IDs.
+- Return Home counters for approved, awaiting-review, and returned responses. `response_code` is populated by Phase 5 formal IDs.
 - Until Phase 8's assignment table is installed, temporarily scope surveyors to units they created; users with review/view-all/admin permissions retain broad access. Phase 8 must replace reviewer-wide access with district scoping.
 - Add pagination to `GET /industrial-units` now (`limit` default 50; maximum 100).
 - Add a partial index on `survey_responses (surveyor_id, confirmed_at DESC NULLS LAST, id DESC) WHERE status = 'CONFIRMED'`.
@@ -111,7 +111,7 @@ The work is split into **three delivery waves** so the most important work ships
 - Unit: `PIU_<PSIC>_<DST>_<NNNNN>`, for example `PIU_1311_LHE_00042`.
   - `<PSIC>` = `psic_classes.code` for the unit's `psic_class_id`. If the user typed the PSIC manually (`psic_class_text`), use those digits. If there is no PSIC, use `0000`.
   - `<DST>` = the 3-letter code from the current 36-row [districts.csv](./Lists/districts.csv), used as supplied.
-  - `<NNNNN>` = **per-district** running number. This allows 99,999 units per district instead of 99,999 for all of Punjab.
+  - `<NNNNN>` = one running number shared across **all of Punjab**, padded to at least five digits. This year's estimate is 99,999 units province-wide. The district code does not reset or partition the sequence: `PIU_1311_LHE_00042` can be followed by `PIU_4520_MUX_00043`.
 - Response: `PIS_<NNNNN>`, for example `PIS_00001`. This is one global sequence. The format is `PIS_` + `lpad(n, 5, '0')`, so it continues as `PIS_100000` without breaking if it passes 99,999.
 
 **Rules**
@@ -122,10 +122,11 @@ The work is split into **three delivery waves** so the most important work ships
 
 **Database (`migration_19_formal_ids.sql`)**
 - `districts`: add nullable `short_code char(3) UNIQUE`. Validate that each CSV row matches exactly one database district and that the codes are unique and three uppercase letters. Stop the mapping load with a clear error for invalid CSV rows; database districts outside the file remain unmapped.
-- Add table `unit_code_counters(district_id int PK, last_no int NOT NULL)`. Assign the next number atomically with `INSERT … ON CONFLICT (district_id) DO UPDATE SET last_no = unit_code_counters.last_no + 1 RETURNING last_no`.
+- `CREATE SEQUENCE industrial_unit_code_seq`. Use `nextval` for all eligible units, regardless of district. Unmapped districts do not consume a unit number.
 - `CREATE SEQUENCE survey_response_code_seq`. Add `survey_responses.response_code varchar(12) UNIQUE`.
 - Add `CHECK (unit_code ~ '^PIU_[0-9A-Z]{1,6}_[A-Z]{3}_[0-9]{5,}$')` and `CHECK (response_code ~ '^PIS_[0-9]{5,}$')`.
-- **Backfill** response codes and eligible unit codes in `created_at` order; include skipped units in the unmapped-district report.
+- **Backfill** response codes and eligible unit codes; order units by `created_at, id` across all districts. Keep existing codes unchanged, continue above the highest existing unit suffix, and include skipped units in the unmapped-district report.
+- Run the revised migration before deploying the backend. If the earlier per-district version was applied, rerun migration 19 to initialize the Punjab-wide sequence without renumbering issued codes.
 
 **API/UI:** Return both codes from sync results, lists, and detail endpoints. Show them on cards, the PDF ([surveyPdf.ts](../frontend/src/lib/surveyPdf.ts)), and the review screen. Search accepts either code.
 
@@ -280,7 +281,7 @@ Render supports both SSE and WebSockets. On Render Free, handle interruptions by
 |---|---|
 | `database/migration_17_approved_surveys_index.sql` | Partial index for the approved-surveys list |
 | `database/migration_18_review_cycle.sql` | Revision and rejection fields, reason CHECK, `unit_approval_log.revision` |
-| `database/migration_19_formal_ids.sql` | `districts.short_code` + load from CSV, `unit_code_counters`, `survey_response_code_seq`, `response_code`, CHECKs, backfill |
+| `database/migration_19_formal_ids.sql` | `districts.short_code` + load from CSV, `industrial_unit_code_seq`, `survey_response_code_seq`, `response_code`, CHECKs, backfill |
 | `database/migration_20_district_assignments.sql` | `user_district_assignments`, `survey_responses.district_id / assigned_supervisor_id` |
 | `database/migration_21_rbac_notifications.sql` | New permission codes, `user_permissions`, `notifications` |
 | `database/migration_22_complaints.sql` | `complaints`, `complaint_attachments`, `complaint_comments`, `complaint_code` sequence |

@@ -175,6 +175,9 @@ export interface OfflineResponse {
   answers:        AnswerValue[];
   sync_status:    'draft' | 'pending_sync' | 'synced' | 'failed' | 'returned';
   created_at:     string;
+  response_code?: string | null;
+  unit_code?:     string | null;
+  unit_code_pending_reason?: string | null;
   revision?:      number;
   rejection_reason?: string | null;
   rejected_by_name?: string | null;
@@ -186,6 +189,7 @@ export interface OfflineResponse {
 export interface IndustrialUnit {
   id:              string;   // uuid PK
   unit_code:       string | null;
+  response_code?:  string | null;
   name:            string;
   approval_status: 'PENDING' | 'CONFIRMED' | 'RETURNED' | 'REJECTED';
   gps_accuracy_m:  number | null;
@@ -236,6 +240,8 @@ export interface ReturnedSurveyItem {
   response_id: string;
   unit_id: string;
   unit_name: string;
+  response_code: string | null;
+  unit_code: string | null;
   revision: number;
   rejection_reason: string;
   rejected_by_name: string | null;
@@ -260,6 +266,10 @@ export interface SyncItemResult {
   status:       'synced' | 'duplicate_flagged' | 'already_synced' | 'failed';
   is_duplicate: boolean;
   message:      string;
+  revision?:    number;
+  response_code: string | null;
+  unit_code: string | null;
+  unit_code_pending_reason: string | null;
 }
 
 export interface SyncResponse {

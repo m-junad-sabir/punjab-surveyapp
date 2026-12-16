@@ -88,6 +88,9 @@ export default function SyncPage() {
               ? 'synced'
               : 'failed',
             revision: result.revision ?? local.revision,
+            response_code: result.response_code ?? local.response_code ?? null,
+            unit_code: result.unit_code ?? local.unit_code ?? null,
+            unit_code_pending_reason: result.unit_code_pending_reason ?? local.unit_code_pending_reason ?? null,
             rejection_reason: resubmitted ? null : local.rejection_reason,
             rejected_by_name: resubmitted ? null : local.rejected_by_name,
             rejected_at: resubmitted ? null : local.rejected_at,
@@ -203,7 +206,7 @@ export default function SyncPage() {
               }}>
                 <div className="flex items-center justify-between">
                   <span className="text-small" style={{ fontFamily: 'monospace' }}>
-                    {r.response_id.slice(0, 8)}…
+                    {r.response_code ?? r.response_id.slice(0, 8) + '…'}
                   </span>
                   <span className={`badge ${statusBadge(r.status)}`}>
                     {r.status.replace(/_/g, ' ')}
@@ -212,6 +215,12 @@ export default function SyncPage() {
                 {r.is_duplicate && (
                   <div className="text-small" style={{ color: 'var(--warning)', marginTop: 4 }}>
                     ⚠️ Duplicate flagged — supervisor review needed
+                  </div>
+                )}
+                {(r.response_code || r.unit_code || r.unit_code_pending_reason) && (
+                  <div className="text-small" style={{ marginTop: 4 }}>
+                    <span>{r.unit_code ?? 'Unit ID pending district code'}</span>
+                    <span> · {r.response_code ?? 'Response ID pending sync'}</span>
                   </div>
                 )}
                 <div className="text-small text-muted" style={{ marginTop: 2 }}>{r.message}</div>

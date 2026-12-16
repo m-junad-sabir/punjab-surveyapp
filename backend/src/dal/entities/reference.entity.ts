@@ -15,6 +15,9 @@ export abstract class NamedReference {
 export class District extends NamedReference {
   @Column()
   division_id: number;
+
+  @Column({ type: 'char', length: 3, nullable: true })
+  short_code: string | null;
 }
 
 @Entity({ name: 'tehsils' })

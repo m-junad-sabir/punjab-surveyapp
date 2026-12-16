@@ -52,8 +52,9 @@ export class IndustrialUnitController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('status') status?: string,
+    @Query('search') search?: string,
   ) {
-    return this.unitService.findAll(user, page, limit, status);
+    return this.unitService.findAll(user, page, limit, status, search);
   }
 
   /**

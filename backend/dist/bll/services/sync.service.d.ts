@@ -26,6 +26,9 @@ export interface SyncItemResult {
     is_duplicate: boolean;
     message: string;
     revision?: number;
+    response_code: string | null;
+    unit_code: string | null;
+    unit_code_pending_reason: string | null;
 }
 export declare class SyncService {
     private readonly responseRepo;
@@ -36,6 +39,8 @@ export declare class SyncService {
         response_id: string;
         unit_id: string;
         unit_name: string;
+        response_code: string;
+        unit_code: string;
         form_id: number;
         device_id: string;
         gps_lat: number;

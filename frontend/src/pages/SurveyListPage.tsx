@@ -101,6 +101,7 @@ export default function SurveyListPage() {
           {filtered.map((r) => {
             const unassigned = !r.surveyor_id;
             const canEdit = r.sync_status === 'draft' || r.sync_status === 'failed' || r.sync_status === 'returned';
+            const hasServerRecord = Boolean(r.unit_id);
             return (
               <div key={r.response_id} className="card" style={{ padding: '14px 18px' }}>
                 <div className="flex items-center justify-between">
@@ -112,6 +113,12 @@ export default function SurveyListPage() {
                       {new Date(r.created_at).toLocaleString()} · {r.answers.length} answers
                       {r.gps_lat && r.gps_lng ? ' · 📍 GPS' : ''}
                       {unassigned ? ' · Unassigned legacy survey' : ''}
+                    </div>
+                    <div className="text-small text-muted" style={{ marginTop: 3 }}>
+                      Unit ID: {r.unit_code ?? (
+                        r.unit_code_pending_reason ? 'pending district code' : hasServerRecord ? 'not cached' : 'pending sync'
+                      )}
+                      {' · '}Response ID: {r.response_code ?? (hasServerRecord ? 'not cached' : 'pending sync')}
                     </div>
                     {r.sync_status === 'returned' && r.rejection_reason && (
                       <div className="text-small" style={{ marginTop: 4, color: 'var(--danger)' }}>
