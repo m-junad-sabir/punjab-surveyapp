@@ -4,15 +4,37 @@ import {
   Post,
   Body,
   Param,
+  Query,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
+import { Transform } from 'class-transformer';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import {
   IndustrialUnitService,
   ApproveRejectDto,
 } from '../bll/services/industrial-unit.service';
+import type { IndustrialUnitListUser } from '../bll/services/industrial-unit.service';
 import { RbacGuard } from '../common/guards/rbac.guard';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { CurrentUser } from '../common/decorators/user.decorator';
+
+class RejectUnitDto {
+  @IsOptional()
+  @IsUUID()
+  response_id?: string;
+
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @MinLength(10)
+  @MaxLength(2000)
+  remarks: string;
+
+  @IsOptional()
+  @IsIn(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'])
+  section_code?: string;
+}
 
 @Controller('industrial-units')
 @UseGuards(RbacGuard)
@@ -21,12 +43,17 @@ export class IndustrialUnitController {
 
   /**
    * GET /industrial-units
-   * All authenticated users can list units (supervisor dashboard,
-   * surveyor status check).
+   * Units are paginated and scoped to the caller's district assignments.
    */
   @Get()
-  async findAll() {
-    return this.unitService.findAll();
+  async findAll(
+    @CurrentUser() user: IndustrialUnitListUser,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.unitService.findAll(user, page, limit, status, search);
   }
 
   /**
@@ -34,8 +61,8 @@ export class IndustrialUnitController {
    * Returns a single industrial unit by UUID.
    */
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.unitService.findOne(id);
+  async findOne(@Param('id') id: string, @CurrentUser() user: IndustrialUnitListUser) {
+    return this.unitService.findOne(id, user);
   }
 
   /**
@@ -50,7 +77,7 @@ export class IndustrialUnitController {
     @Body() body: ApproveRejectDto,
     @CurrentUser() user: any,
   ) {
-    return this.unitService.approveUnit(id, user.user_id, body);
+    return this.unitService.approveUnit(id, user, body);
   }
 
   /**
@@ -60,11 +87,16 @@ export class IndustrialUnitController {
    */
   @Post(':id/reject')
   @RequirePermissions('SURVEY_CONFIRM')
+  @UsePipes(new ValidationPipe({
+    whitelist: true,
+    transform: true,
+    forbidNonWhitelisted: true,
+  }))
   async reject(
     @Param('id') id: string,
-    @Body() body: ApproveRejectDto,
+    @Body() body: RejectUnitDto,
     @CurrentUser() user: any,
   ) {
-    return this.unitService.rejectUnit(id, user.user_id, body);
+    return this.unitService.rejectUnit(id, user, body);
   }
 }

@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController = void 0;
 const common_1 = require("@nestjs/common");
+const perf_hooks_1 = require("perf_hooks");
 const auth_service_1 = require("../bll/services/auth.service");
 const rbac_guard_1 = require("../common/guards/rbac.guard");
 const permissions_decorator_1 = require("../common/decorators/permissions.decorator");
@@ -22,12 +23,18 @@ let AuthController = class AuthController {
     constructor(authService) {
         this.authService = authService;
     }
-    async login(body) {
+    async login(body, response) {
+        const startedAt = perf_hooks_1.performance.now();
         const dto = {
             username: body.username,
             password: body.password,
         };
-        return this.authService.login(dto);
+        const result = await this.authService.login(dto);
+        response.setHeader('Server-Timing', `auth;dur=${(perf_hooks_1.performance.now() - startedAt).toFixed(1)}`);
+        return result;
+    }
+    async changePassword(user, body) {
+        return this.authService.changePassword(user.user_id, body);
     }
     async register(body) {
         const dto = {
@@ -50,7 +57,7 @@ let AuthController = class AuthController {
         return this.authService.setActiveStatus(userId, body.is_active);
     }
     async me(user) {
-        return user;
+        return this.authService.getCurrentUser(user.user_id);
     }
 };
 exports.AuthController = AuthController;
@@ -58,10 +65,21 @@ __decorate([
     (0, common_1.Post)('login'),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Res)({ passthrough: true })),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "login", null);
+__decorate([
+    (0, common_1.Post)('change-password'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
+    __param(0, (0, user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "changePassword", null);
 __decorate([
     (0, common_1.Post)('register'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),

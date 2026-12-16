@@ -40,14 +40,22 @@ async function bootstrap() {
     if (corsOrigins.length === 0) {
         throw new Error('CORS_ORIGIN must be set in production (comma-separated list of allowed origins).');
     }
+    if (isProduction && process.env.DATABASE_URL) {
+        const databaseHost = new URL(process.env.DATABASE_URL).hostname.toLowerCase();
+        if (databaseHost.endsWith('.neon.tech') && !databaseHost.includes('-pooler')) {
+            logger.warn('DATABASE_URL appears to use a direct Neon endpoint; verify whether the pooled endpoint is more appropriate for Render.');
+        }
+    }
     const app = await core_1.NestFactory.create(app_module_1.AppModule, {
         logger: ['log', 'error', 'warn'],
     });
+    app.use(require('compression')());
     app.use(require('express').json({ limit: '2mb' }));
     app.use(require('express').urlencoded({ limit: '2mb', extended: true }));
     app.enableCors({
         origin: corsOrigins,
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+        exposedHeaders: ['ETag', 'Server-Timing'],
     });
     app.useGlobalPipes(new common_1.ValidationPipe({
         whitelist: true,

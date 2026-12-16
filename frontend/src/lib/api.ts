@@ -1,4 +1,13 @@
-import type { IndustrialUnit, SurveyForm } from '../types';
+import type {
+  ApprovedSurveyPage,
+  IndustrialUnit,
+  IndustrialUnitPage,
+  ReturnedResponsePayload,
+  ReturnedSurveyItem,
+  SyncResponse,
+  SurveyForm,
+  User,
+} from '../types';
 
 /**
  * API client — uses the configured API URL or Vite's local /api proxy.
@@ -48,10 +57,14 @@ export const api = {
      * Field is `password` (plain text — backend does bcrypt.compare).
      */
     login: (username: string, password: string) =>
-      request<{ access_token: string; user: any }>('POST', '/auth/login', {
+      request<{ access_token: string; user: User }>('POST', '/auth/login', {
         username,
         password,   // NOT password_hash
       }, false),
+
+    /** POST /auth/change-password — verifies the current password and revokes existing tokens */
+    changePassword: (body: { current_password: string; new_password: string }) =>
+      request<{ message: string }>('POST', '/auth/change-password', body),
 
     /**
      * POST /auth/register
@@ -86,7 +99,7 @@ export const api = {
      * GET /auth/me
      * Returns current user from JWT — any authenticated user.
      */
-    me: () => request<any>('GET', '/auth/me'),
+    me: () => request<User>('GET', '/auth/me'),
   },
 
   // ── Survey Form ─────────────────────────────────────────────
@@ -99,7 +112,10 @@ export const api = {
   sync: {
     /** POST /sync — requires SYNC_DATA permission */
     push: (payload: { device_id: string; responses: any[] }) =>
-      request<any>('POST', '/sync', payload),
+      request<SyncResponse>('POST', '/sync', payload),
+
+    getReturnedResponse: (responseId: string) =>
+      request<ReturnedResponsePayload>('GET', `/sync/${encodeURIComponent(responseId)}`),
 
     uploadPhoto: async (photo: {
       photo_id: string;
@@ -163,10 +179,22 @@ export const api = {
     },
   },
 
+  // ── Survey responses ─────────────────────────────────────────
+  surveys: {
+    /** GET /surveys/mine?status=CONFIRMED — signed-in user's approved surveys, 10 per page */
+    mineApproved: (page: number) =>
+      request<ApprovedSurveyPage>('GET', `/surveys/mine?status=CONFIRMED&page=${page}`),
+    returned: () => request<ReturnedSurveyItem[]>('GET', '/surveys/returned'),
+  },
+
   // ── Industrial Units ─────────────────────────────────────────
   units: {
-    /** GET /industrial-units — any authenticated user */
-    list: () => request<IndustrialUnit[]>('GET', '/industrial-units'),
+    /** GET /industrial-units — paginated and scoped by the caller's permissions */
+    list: (page = 1, limit = 50, status?: IndustrialUnit['approval_status'], search?: string) =>
+      request<IndustrialUnitPage>(
+        'GET',
+        `/industrial-units?page=${page}&limit=${limit}${status ? `&status=${encodeURIComponent(status)}` : ''}${search ? `&search=${encodeURIComponent(search)}` : ''}`,
+      ),
 
     /** GET /industrial-units/:id */
     get: (id: string) => request<any>('GET', `/industrial-units/${id}`),
@@ -176,7 +204,7 @@ export const api = {
       request<any>('POST', `/industrial-units/${id}/approve`, body),
 
     /** POST /industrial-units/:id/reject — requires SURVEY_CONFIRM */
-    reject: (id: string, body: { response_id?: string; remarks?: string }) =>
+    reject: (id: string, body: { response_id?: string; remarks: string; section_code?: string }) =>
       request<any>('POST', `/industrial-units/${id}/reject`, body),
   },
 };

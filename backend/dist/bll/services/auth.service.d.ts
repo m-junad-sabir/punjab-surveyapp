@@ -15,10 +15,21 @@ export interface LoginDto {
     username: string;
     password: string;
 }
+export interface ChangePasswordDto {
+    current_password: string;
+    new_password: string;
+}
+export interface AssignedDistrict {
+    id: number;
+    code: string;
+    name: string;
+}
 export declare class AuthService {
     private readonly userRepo;
     private readonly dataSource;
     private readonly jwtService;
+    private readonly logger;
+    private firstSuccessfulLogin;
     constructor(userRepo: Repository<User>, dataSource: DataSource, jwtService: JwtService);
     register(dto: RegisterDto): Promise<{
         message: string;
@@ -30,10 +41,15 @@ export declare class AuthService {
         code: string;
         name: string;
     }>>;
+    changePassword(userId: string, dto: ChangePasswordDto): Promise<{
+        message: string;
+    }>;
     login(dto: LoginDto): Promise<{
         access_token: string;
         user: object;
     }>;
+    getCurrentUser(userId: string): Promise<object>;
+    private listAssignedDistricts;
     listUsers(): Promise<object[]>;
     setActiveStatus(userId: string, isActive: boolean): Promise<{
         message: string;

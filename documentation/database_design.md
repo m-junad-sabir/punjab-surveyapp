@@ -4,7 +4,7 @@ This document describes the database implemented by [`../database/schema.sql`](.
 
 ## Current implementation snapshot
 
-The configured application database was migrated to the active `INDUSTRIAL_SURVEY` form version 2. The inspected snapshot contains 65 base tables, including PostGIS's `spatial_ref_sys`; the application schema defines 64 application tables. It contains 3 roles, 17 permissions, 57 lookup types, 316 active lookup values, 79 matrix items, and 86 question records across Sections A–K. Counts can change when lookup or questionnaire data is updated.
+The last inspected configured database snapshot contains 65 base tables, including PostGIS's `spatial_ref_sys`, and reports 3 roles, 17 permissions, 57 lookup types, 316 active lookup values, 79 matrix items, and 86 question records across Sections A–K. That snapshot predates Phase 8; the live database count has not been rechecked. The current fresh-install schema defines 69 application tables, and existing databases need `migration_20_district_assignments.sql` before deploying Phase 8.
 
 PostgreSQL is used through TypeORM with `synchronize: false`; schema changes are managed through SQL scripts, not automatic ORM synchronization. PostGIS supplies geometry support, and `pg_trgm` is enabled by the schema for similarity operations.
 
@@ -14,6 +14,7 @@ PostgreSQL is used through TypeORM with `synchronize: false`; schema changes are
 
 - `roles`, `permissions`, and `role_permissions` define role-based access.
 - `users` stores account identity, bcrypt password hashes, active state, role, and optional self-referencing `supervisor_id`.
+- `user_district_assignments` records active supervisor/surveyor district assignments and their history; survey responses retain their district and assigned supervisor at sync time.
 - The implemented application roles are `ADMIN`, `SUPERVISOR`, and `SURVEYOR`. Route permissions include user creation/removal, survey submission/sync, and supervisor confirmation.
 
 ### Form definition and reference data

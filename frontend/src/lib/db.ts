@@ -10,6 +10,7 @@
  * Bump DB version any time a store schema changes.
  */
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
+import type { PersistedClient } from '@tanstack/react-query-persist-client';
 import type { SurveyForm, OfflineResponse } from '../types';
 
 interface SurveyDB extends DBSchema {
@@ -46,6 +47,10 @@ interface SurveyDB extends DBSchema {
       'by-owner': string;
     };
   };
+  query_cache: {
+    key: string;
+    value: { key: string; client: PersistedClient };
+  };
 }
 
 export interface StoredPhoto {
@@ -68,7 +73,7 @@ let db: IDBPDatabase<SurveyDB> | null = null;
 export async function getDB(): Promise<IDBPDatabase<SurveyDB>> {
   if (db) return db;
 
-  db = await openDB<SurveyDB>('survey-pwa', 7, {
+  db = await openDB<SurveyDB>('survey-pwa', 8, {
     upgrade(database, oldVersion, _newVersion, transaction) {
       // ── Fresh install ──────────────────────────────────────────────────────
       if (oldVersion < 1) {
@@ -121,6 +126,10 @@ export async function getDB(): Promise<IDBPDatabase<SurveyDB>> {
         photoStore.createIndex('by-response', 'response_id');
         photoStore.createIndex('by-owner', 'owner_id');
       }
+
+      if (oldVersion < 8) {
+        database.createObjectStore('query_cache', { keyPath: 'key' });
+      }
     },
   });
 
@@ -142,6 +151,21 @@ export async function getSurveyForm(): Promise<SurveyForm | undefined> {
 export async function clearSurveyForm(): Promise<void> {
   const database = await getDB();
   await database.clear('survey_form');
+}
+
+export async function saveQueryCache(client: PersistedClient): Promise<void> {
+  const database = await getDB();
+  await database.put('query_cache', { key: 'client', client });
+}
+
+export async function getQueryCache(): Promise<PersistedClient | undefined> {
+  const database = await getDB();
+  return (await database.get('query_cache', 'client'))?.client;
+}
+
+export async function clearQueryCache(): Promise<void> {
+  const database = await getDB();
+  await database.clear('query_cache');
 }
 
 // ── Offline Responses ─────────────────────────────────────────

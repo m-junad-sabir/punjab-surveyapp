@@ -76,7 +76,9 @@ describe('Section L photo accuracy policy', () => {
   });
 
   it.each(photoTypes)('attaches the owner-uploaded %s with its 250 m metadata', async (type) => {
-    query.mockResolvedValueOnce([{ question_code: type }]).mockResolvedValueOnce([{
+    query.mockResolvedValueOnce([{ question_code: type }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
       ...metadata, photo_type: type, uploaded_by: 'owner', storage_key: 'photo.jpg',
       mime_type: 'image/jpeg', size_bytes: 4, sha256: 'abc',
       latitude: 31.5, longitude: 74.3, accuracy_m: 250,
@@ -85,8 +87,52 @@ describe('Section L photo accuracy policy', () => {
       { query } as unknown as EntityManager, 1, responseId, 'owner',
       new Map([[type, { photo_id: photoId }]]),
     );
-    expect(query.mock.calls[1][1]).toEqual([photoId, responseId, 'owner', type]);
+    expect(query.mock.calls[2][1]).toEqual([photoId, responseId, 'owner', type]);
     const insert = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO survey_attachments'));
     expect(insert?.[1][10]).toBe(250);
+  });
+});
+
+describe('district-scoped photo access', () => {
+  const supervisor = {
+    user_id: 'supervisor-1',
+    role_code: 'SUPERVISOR',
+    permissions: ['SURVEY_CONFIRM'],
+  };
+
+  it("limits attachment downloads to the supervisor's assigned districts", async () => {
+    const query = jest.fn().mockResolvedValue([{
+      storage_path: 'district/photo.jpg',
+      surveyor_id: 'surveyor-1',
+      photo_type: photoTypes[0],
+    }]);
+    const read = jest.fn().mockResolvedValue(Buffer.from('photo'));
+    const service = new PhotoService(
+      { query } as unknown as DataSource,
+      { read } as unknown as PhotoStorageService,
+    );
+
+    await service.getAttachment(photoId, supervisor);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('scoped_assignment.assignment_role = $3'),
+      [photoId, 'supervisor-1', 'SUPERVISOR'],
+    );
+    expect(read).toHaveBeenCalledWith('district/photo.jpg');
+  });
+
+  it("limits unit attachment lists to the supervisor's assigned districts", async () => {
+    const query = jest.fn().mockResolvedValue([]);
+    const service = new PhotoService(
+      { query } as unknown as DataSource,
+      {} as PhotoStorageService,
+    );
+
+    await service.listUnitAttachments('unit-1', supervisor);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('scoped_assignment.assignment_role = $3'),
+      ['unit-1', 'supervisor-1', 'SUPERVISOR'],
+    );
   });
 });

@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var AuthService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthService = void 0;
 const common_1 = require("@nestjs/common");
@@ -19,11 +20,14 @@ const typeorm_2 = require("typeorm");
 const jwt_1 = require("@nestjs/jwt");
 const bcrypt = require("bcrypt");
 const user_entity_1 = require("../../dal/entities/user.entity");
-let AuthService = class AuthService {
+const perf_hooks_1 = require("perf_hooks");
+let AuthService = AuthService_1 = class AuthService {
     constructor(userRepo, dataSource, jwtService) {
         this.userRepo = userRepo;
         this.dataSource = dataSource;
         this.jwtService = jwtService;
+        this.logger = new common_1.Logger(AuthService_1.name);
+        this.firstSuccessfulLogin = true;
     }
     async register(dto) {
         const conditions = [{ username: dto.username }];
@@ -53,21 +57,55 @@ let AuthService = class AuthService {
     async listRoles() {
         return this.dataSource.query('SELECT id, code, name FROM roles ORDER BY name, id');
     }
+    async changePassword(userId, dto) {
+        if (!dto || typeof dto.current_password !== 'string' || !dto.current_password) {
+            throw new common_1.BadRequestException('Current password is required.');
+        }
+        if (typeof dto.new_password !== 'string' ||
+            dto.new_password.trim().length < 8 ||
+            Buffer.byteLength(dto.new_password, 'utf8') > 72) {
+            throw new common_1.BadRequestException('New password must be at least 8 characters and no more than 72 UTF-8 bytes.');
+        }
+        if (dto.current_password === dto.new_password) {
+            throw new common_1.BadRequestException('New password must be different from the current password.');
+        }
+        const user = await this.userRepo.findOne({ where: { id: userId } });
+        if (!user || !(await bcrypt.compare(dto.current_password, user.password_hash))) {
+            throw new common_1.BadRequestException('Current password is incorrect.');
+        }
+        const password_hash = await bcrypt.hash(dto.new_password, 10);
+        await this.userRepo.update(userId, {
+            password_hash,
+            must_change_password: false,
+            token_version: user.token_version + 1,
+        });
+        return { message: 'Password changed. Sign in again with your new password.' };
+    }
     async login(dto) {
+        const lookupStartedAt = perf_hooks_1.performance.now();
         const user = await this.userRepo.findOne({
             where: { username: dto.username },
             relations: ['role'],
         });
+        const userLookupMs = perf_hooks_1.performance.now() - lookupStartedAt;
         if (!user || !user.is_active) {
             throw new common_1.UnauthorizedException('Invalid credentials or inactive account');
         }
         const passwordMatch = await bcrypt.compare(dto.password, user.password_hash);
         if (!passwordMatch)
             throw new common_1.UnauthorizedException('Invalid credentials');
+        const permissionsStartedAt = perf_hooks_1.performance.now();
         const rows = await this.dataSource.query(`SELECT p.code
          FROM permissions p
          JOIN role_permissions rp ON rp.permission_id = p.id
         WHERE rp.role_id = $1`, [user.role_id]);
+        const permissionsQueryMs = perf_hooks_1.performance.now() - permissionsStartedAt;
+        const districtsStartedAt = perf_hooks_1.performance.now();
+        const districts = await this.listAssignedDistricts(user.id);
+        const districtsQueryMs = perf_hooks_1.performance.now() - districtsStartedAt;
+        const loginWarmth = this.firstSuccessfulLogin ? 'first-after-startup' : 'warm';
+        this.firstSuccessfulLogin = false;
+        this.logger.log(`${loginWarmth} login database query timings: user lookup=${userLookupMs.toFixed(1)} ms, permissions=${permissionsQueryMs.toFixed(1)} ms, districts=${districtsQueryMs.toFixed(1)} ms.`);
         const permissions = rows.map((r) => r.code);
         const payload = {
             sub: user.id,
@@ -86,10 +124,48 @@ let AuthService = class AuthService {
                 user_id: user.id,
                 username: user.username,
                 full_name: user.full_name,
+                role_code: user.role?.code ?? '',
                 role_name: user.role?.name ?? '',
                 permissions,
+                districts,
+                must_change_password: user.must_change_password,
             },
         };
+    }
+    async getCurrentUser(userId) {
+        const user = await this.userRepo.findOne({
+            where: { id: userId },
+            relations: ['role'],
+        });
+        if (!user || !user.is_active) {
+            throw new common_1.UnauthorizedException('User account is inactive or no longer exists.');
+        }
+        const [permissionRows, districts] = await Promise.all([
+            this.dataSource.query(`SELECT permission.code
+           FROM permissions permission
+           JOIN role_permissions role_permission
+             ON role_permission.permission_id = permission.id
+          WHERE role_permission.role_id = $1`, [user.role_id]),
+            this.listAssignedDistricts(user.id),
+        ]);
+        return {
+            user_id: user.id,
+            username: user.username,
+            full_name: user.full_name,
+            role_code: user.role?.code ?? '',
+            role_name: user.role?.name ?? '',
+            permissions: permissionRows.map((row) => row.code),
+            districts,
+            must_change_password: user.must_change_password,
+        };
+    }
+    listAssignedDistricts(userId) {
+        return this.dataSource.query(`SELECT DISTINCT district.id, district.code, district.name
+         FROM user_district_assignments assignment
+         JOIN districts district ON district.id = assignment.district_id
+        WHERE assignment.user_id = $1
+          AND assignment.is_active
+        ORDER BY district.name, district.id`, [userId]);
     }
     async listUsers() {
         const users = await this.userRepo.find({
@@ -123,7 +199,7 @@ let AuthService = class AuthService {
     }
 };
 exports.AuthService = AuthService;
-exports.AuthService = AuthService = __decorate([
+exports.AuthService = AuthService = AuthService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
     __param(1, (0, typeorm_1.InjectDataSource)()),
