@@ -544,30 +544,38 @@ export async function downloadSurveyPdf(response: OfflineResponse, form?: Survey
   pdf.text('IN PUNJAB', pageW / 2, 49, { align: 'center' });
 
   const responseDate = response.submitted_at ?? response.created_at ?? response.started_at;
+  const unitIdLabel = response.unit_code ??
+    (response.unit_code_pending_reason
+      ? 'Unit ID pending district code'
+      : response.unit_id ? 'Unit ID not cached' : 'Unit ID pending sync');
+  const responseIdLabel = response.response_code ??
+    (response.unit_id ? 'Response ID not cached' : 'Response ID pending sync');
   const dateLabel = responseDate && !Number.isNaN(new Date(responseDate).getTime())
     ? new Date(responseDate).toLocaleString()
     : 'Not recorded';
   y = 70;
   pdf.setFillColor(...colors.pale);
-  pdf.roundedRect(margin, y, contentW, 24, 2, 2, 'F');
+  pdf.roundedRect(margin, y, contentW, 30, 2, 2, 'F');
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(8);
   pdf.setTextColor(...colors.muted);
   pdf.text('RESPONSE ID', margin + 5, y + 7);
   pdf.text('DATE', margin + 5, y + 16);
+  pdf.text('UNIT ID', margin + 5, y + 25);
   pdf.text('STATUS', pageW / 2 + 4, y + 7);
   pdf.text('GPS LOCATION', pageW / 2 + 4, y + 16);
   pdf.setFont('helvetica', 'normal');
   pdf.setTextColor(...colors.ink);
   pdf.setFontSize(8);
-  pdf.text(response.response_id, margin + 29, y + 7);
+  pdf.text(responseIdLabel, margin + 29, y + 7);
   pdf.text(dateLabel, margin + 29, y + 16);
+  pdf.text(unitIdLabel, margin + 29, y + 25);
   pdf.text(response.sync_status.replace(/_/g, ' ').toUpperCase(), pageW / 2 + 26, y + 7);
   const gps = response.gps_lat != null && response.gps_lng != null
     ? `${response.gps_lat.toFixed(5)}, ${response.gps_lng.toFixed(5)}`
     : 'Not captured';
   pdf.text(gps, pageW / 2 + 26, y + 16);
-  y += 33;
+  y += 39;
 
   const answersByQuestion = new Map(
     response.answers.map((answer) => [answer.question_id, answer.answer_value]),

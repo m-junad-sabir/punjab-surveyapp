@@ -44,6 +44,9 @@ let SyncController = class SyncController {
         };
         return this.syncService.syncBatch(payload);
     }
+    async getReturnedResponse(id, user) {
+        return this.syncService.getReturnedResponse(id, user.user_id);
+    }
 };
 exports.SyncController = SyncController;
 __decorate([
@@ -78,6 +81,16 @@ __decorate([
     __metadata("design:paramtypes", [sync_dto_1.SyncBatchDto, Object]),
     __metadata("design:returntype", Promise)
 ], SyncController.prototype, "syncBatch", null);
+__decorate([
+    (0, common_1.Get)(':id'),
+    (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
+    (0, permissions_decorator_1.RequirePermissions)('SURVEY_SUBMIT'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], SyncController.prototype, "getReturnedResponse", null);
 exports.SyncController = SyncController = __decorate([
     (0, common_1.Controller)('sync'),
     __metadata("design:paramtypes", [sync_service_1.SyncService,
@@ -88,10 +101,10 @@ let AttachmentController = class AttachmentController {
         this.photoService = photoService;
     }
     async listUnitAttachments(unitId, user) {
-        return this.photoService.listUnitAttachments(unitId, user.user_id, user.permissions?.includes('SURVEY_CONFIRM') ?? false);
+        return this.photoService.listUnitAttachments(unitId, user);
     }
     async getAttachment(id, user, response) {
-        const image = await this.photoService.getAttachment(id, user.user_id, user.permissions?.includes('SURVEY_CONFIRM') ?? false);
+        const image = await this.photoService.getAttachment(id, user);
         response.setHeader('Content-Type', image.contentType);
         response.setHeader('Cache-Control', 'private, no-store');
         response.setHeader('X-Content-Type-Options', 'nosniff');

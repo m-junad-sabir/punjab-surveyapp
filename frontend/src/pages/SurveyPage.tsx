@@ -6,12 +6,13 @@ import { useSurvey } from '../context/SurveyContext';
 import { useAuth }   from '../context/AuthContext';
 import { deletePhoto, getPhoto, savePhoto, saveResponse, getResponse } from '../lib/db';
 import { getDeviceId } from '../lib/deviceId';
-import { AUTOSAVE_INTERVAL_MS, DraftSaver } from '../lib/draftSaver';
+import { AUTOSAVE_INTERVAL_MS, DebouncedTask, DraftSaver } from '../lib/draftSaver';
 import { downloadSurveyPdf } from '../lib/surveyPdf';
 import { areAllOptionsSelected, toggleAllOptions } from '../lib/optionSelection';
 import { fieldFormatError, questionFormatError } from '../lib/surveyValidation';
 import { caretAfterSignificantChars, formatGroupedNumber, sanitizeNumericText } from '../lib/numberFormat';
 import { photoMetadataError, PHOTO_ACCURACY_WARNING_M } from '../lib/photoCapture';
+import { openPreferredCamera } from '../lib/camera';
 import { scrollSurveyToTop, surveySectionIndex, surveySectionStatus } from '../lib/surveyNavigation';
 import type { SectionStatus } from '../lib/surveyNavigation';
 import { clearHiddenAnswers, isQuestionVisible, utilizationBandCode } from '../lib/surveyVisibility';
@@ -166,7 +167,10 @@ function PhotoField({ photoType, responseId, ownerId, unitName, value, onChange 
   const [preview, setPreview] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [switchingCamera, setSwitchingCamera] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
+  const [activeCameraId, setActiveCameraId] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -191,31 +195,75 @@ function PhotoField({ photoType, responseId, ownerId, unitName, value, onChange 
   useEffect(() => {
     if (!cameraActive) return;
     let disposed = false;
-    if (!navigator.mediaDevices?.getUserMedia) {
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices?.getUserMedia) {
       setCameraError('Camera capture requires a supported browser on HTTPS or localhost.');
       setCameraActive(false);
       return;
     }
-    navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { exact: 'environment' }, width: { ideal: 1600 } },
-    }).then((stream) => {
-      if (disposed) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
+    setCameraError('');
+    setCameraDevices([]);
+    setActiveCameraId('');
+    const startCamera = async () => {
+      try {
+        const stream = await openPreferredCamera(mediaDevices);
+        if (disposed) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) videoRef.current.srcObject = stream;
+        setActiveCameraId(stream.getVideoTracks()[0]?.getSettings().deviceId ?? '');
+        if (mediaDevices.enumerateDevices) {
+          try {
+            const devices = await mediaDevices.enumerateDevices();
+            if (!disposed) setCameraDevices(devices.filter((device) => device.kind === 'videoinput'));
+          } catch (error) {
+            if (!disposed) {
+              setCameraError(error instanceof Error ? error.message : 'Unable to list available cameras.');
+            }
+          }
+        }
+      } catch (error) {
+        if (disposed) return;
+        setCameraError(error instanceof Error ? error.message : 'Unable to open the camera.');
+        setCameraActive(false);
       }
-      streamRef.current = stream;
-      if (videoRef.current) videoRef.current.srcObject = stream;
-    }).catch((error: unknown) => {
-      setCameraError(error instanceof Error ? error.message : 'Unable to open the camera.');
-      setCameraActive(false);
-    });
+    };
+    void startCamera();
     return () => {
       disposed = true;
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     };
   }, [cameraActive]);
+
+  const switchCamera = async () => {
+    if (cameraDevices.length < 2 || !navigator.mediaDevices?.getUserMedia) return;
+    const activeIndex = cameraDevices.findIndex((device) => device.deviceId === activeCameraId);
+    const nextCamera = cameraDevices[(activeIndex + 1) % cameraDevices.length];
+    setSwitchingCamera(true);
+    setCameraError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { deviceId: { exact: nextCamera.deviceId }, width: { ideal: 1600 } },
+      });
+      if (!videoRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const previousStream = streamRef.current;
+      streamRef.current = stream;
+      videoRef.current.srcObject = stream;
+      previousStream?.getTracks().forEach((track) => track.stop());
+      setActiveCameraId(nextCamera.deviceId);
+    } catch (error) {
+      setCameraError(error instanceof Error ? error.message : 'Unable to switch cameras.');
+    } finally {
+      setSwitchingCamera(false);
+    }
+  };
 
   const capture = async () => {
     setCapturing(true);
@@ -307,7 +355,12 @@ function PhotoField({ photoType, responseId, ownerId, unitName, value, onChange 
       {cameraActive ? (
         <div>
           <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', maxHeight: 320, background: '#111', objectFit: 'cover' }} />
-          <button type="button" className="btn btn-primary btn-block" onClick={capture} disabled={capturing} style={{ marginTop: 8 }}>
+          {cameraDevices.length > 1 && (
+            <button type="button" className="btn btn-ghost btn-block" onClick={switchCamera} disabled={capturing || switchingCamera} style={{ marginTop: 8 }}>
+              {switchingCamera ? 'Switching camera…' : 'Switch camera'}
+            </button>
+          )}
+          <button type="button" className="btn btn-primary btn-block" onClick={capture} disabled={capturing || switchingCamera} style={{ marginTop: 8 }}>
             {capturing ? 'Capturing…' : 'Capture photo'}
           </button>
           <button type="button" className="btn btn-ghost btn-block" onClick={() => setCameraActive(false)}>Cancel camera</button>
@@ -1246,7 +1299,9 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
   questionCode: string;
   industryTypeId: number | null;
 }) {
+  const { user } = useAuth();
   const map = value && typeof value === 'object' ? value : {};
+  const assignedDistrictIds = new Set((user?.districts ?? []).map((district) => district.id));
   const psicTextKeys: Record<string, string> = {
     psic_division_id: 'psic_division_text',
     psic_group_id: 'psic_group_text',
@@ -1292,6 +1347,12 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
           options = specificationOptions(options, machines, industryTypeId, map.machine_name, map[field.key]);
         } else if (questionCode === 'G_WEIGHTS_MEASURES' && field.key === 'equipment_unit_id') {
           options = equipmentUnitOptions(options, map.equipment_type_id, map[field.key]);
+        }
+        if (questionCode === 'A_LOCATION' && field.key === 'district_id' && assignedDistrictIds.size) {
+          options = [
+            ...options.filter((option) => assignedDistrictIds.has(option.id)),
+            ...options.filter((option) => !assignedDistrictIds.has(option.id)),
+          ];
         }
         if (questionCode === 'J_REINVESTMENT_AREA' && field.key === 'reinvestment_area_id') {
           options = options.map((option) => ({ ...option, requires_text: false }));
@@ -1354,6 +1415,17 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
             isSectionEfRecord(map.reinvestment_area_id)) {
           controlValue = map.reinvestment_area_id.other_text ?? '';
         }
+        const selectedDistrictId = questionCode === 'A_LOCATION' && field.key === 'district_id'
+          ? selectedOptionId(controlValue)
+          : null;
+        const districtAssignmentWarning = user?.role_code === 'SURVEYOR' &&
+          questionCode === 'A_LOCATION' &&
+          field.key === 'district_id' &&
+          (!assignedDistrictIds.size
+            ? 'No districts are assigned to your account. Contact an administrator; this survey cannot sync until you are assigned.'
+            : selectedDistrictId !== null && !assignedDistrictIds.has(selectedDistrictId)
+              ? 'This district is outside your assignments. The survey cannot sync unless you select an assigned district.'
+              : null);
         const isMonths = field.type === 'MONTHS';
         const fieldError = fieldFormatError(field, map[field.key]);
         const needsProductContext = field.reference === 'industry_products' &&
@@ -1439,6 +1511,11 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
               <div className="alert alert-error" role="alert" style={{ marginTop: 6, padding: '7px 9px' }}>
                 {fieldError}
               </div>
+            )}
+            {districtAssignmentWarning && (
+              <small role="alert" style={{ display: 'block', marginTop: 6, color: 'var(--danger)' }}>
+                {districtAssignmentWarning}
+              </small>
             )}
             {needsProductContext && (
               <small style={{ display: 'block', marginTop: 4, color: 'var(--text-muted)' }}>
@@ -2034,16 +2111,39 @@ export default function SurveyPage() {
   const [existingResponseLoaded, setExistingResponseLoaded] = useState(!id);
   const [ownerMismatch, setOwnerMismatch] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [rejection, setRejection] = useState<{
+    reason: string;
+    reviewer: string | null;
+    at: string | null;
+    sectionCode: string | null;
+  } | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [saveError, setSaveError] = useState('');
   const [responseId] = useState(() => id || uuidv4());
   const [startedAt]  = useState(() => new Date().toISOString());
-  const metadataRef = useRef({ startedAt, createdAt: startedAt });
+  const metadataRef = useRef<{
+    startedAt: string;
+    createdAt: string;
+    unitId?: string;
+    responseCode?: string | null;
+    unitCode?: string | null;
+    unitCodePendingReason?: string | null;
+    revision?: number;
+    rejectionReason?: string | null;
+    rejectedByName?: string | null;
+    rejectedAt?: string | null;
+    rejectionSectionCode?: string | null;
+    currentSectionCode?: string | null;
+    scrollPosition?: number;
+  }>({ startedAt, createdAt: startedAt });
   const answersRef = useRef(answers);
   const saverRef = useRef(new DraftSaver<OfflineResponse>(saveResponse));
+  const debouncedSaveRef = useRef<DebouncedTask | null>(null);
+  if (!debouncedSaveRef.current) debouncedSaveRef.current = new DebouncedTask();
   const savingRef = useRef(false);
   const exclusiveSaveRef = useRef(false);
   const topRef = useRef<HTMLDivElement>(null);
+  const restoreViewRef = useRef(false);
 
   const buildResponse = useCallback((status: 'draft' | 'pending_sync'): OfflineResponse => {
     if (!form || !user?.user_id) throw new Error('The survey form or account is unavailable.');
@@ -2057,7 +2157,11 @@ export default function SurveyPage() {
 
     return {
       response_id: responseId,
+      response_code: metadataRef.current.responseCode,
+      unit_code: metadataRef.current.unitCode,
+      unit_code_pending_reason: metadataRef.current.unitCodePendingReason,
       form_id: form.form_id,
+      unit_id: metadataRef.current.unitId,
       surveyor_id: user.user_id,
       device_id: getDeviceId(),
       gps_lat: gpsVal?.lat,
@@ -2073,8 +2177,15 @@ export default function SurveyPage() {
              utilizationBandCode(questions, currentAnswers) === null);
         })
         .map(([qid, val]) => ({ question_id: parseInt(qid), answer_value: val })),
-      sync_status: status,
+      sync_status: status === 'draft' && metadataRef.current.rejectionReason ? 'returned' : status,
       created_at: metadataRef.current.createdAt,
+      revision: metadataRef.current.revision,
+      rejection_reason: metadataRef.current.rejectionReason,
+      rejected_by_name: metadataRef.current.rejectedByName,
+      rejected_at: metadataRef.current.rejectedAt,
+      rejection_section_code: metadataRef.current.rejectionSectionCode,
+      current_section_code: metadataRef.current.currentSectionCode,
+      scroll_position: metadataRef.current.scrollPosition,
     };
   }, [form, responseId, user?.user_id]);
 
@@ -2092,6 +2203,25 @@ export default function SurveyPage() {
     }
   }, [buildResponse]);
 
+  const scheduleDebouncedSave = useCallback(() => {
+    debouncedSaveRef.current?.schedule(() => {
+      if (!exclusiveSaveRef.current && saverRef.current.dirty) {
+        void save('draft').catch(() => {});
+      }
+    });
+  }, [save]);
+
+  const markViewStateChanged = useCallback((sectionCode: string, scrollPosition: number) => {
+    const current = metadataRef.current;
+    const nextScrollPosition = Math.max(0, Math.round(scrollPosition));
+    if (current.currentSectionCode === sectionCode && current.scrollPosition === nextScrollPosition) return;
+    current.currentSectionCode = sectionCode;
+    current.scrollPosition = nextScrollPosition;
+    saverRef.current.changed();
+    setDirty(true);
+    scheduleDebouncedSave();
+  }, [scheduleDebouncedSave]);
+
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     saverRef.current.dirty && currentLocation.pathname !== nextLocation.pathname,
   );
@@ -2103,14 +2233,40 @@ export default function SurveyPage() {
     };
     const timer = window.setInterval(autosave, AUTOSAVE_INTERVAL_MS);
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') autosave();
+      if (document.visibilityState === 'hidden') {
+        debouncedSaveRef.current?.cancel();
+        autosave();
+      }
+    };
+    const onPageHide = () => {
+      debouncedSaveRef.current?.cancel();
+      autosave();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, [form, existingResponseLoaded, ownerMismatch, save]);
+
+  useEffect(() => {
+    if (!form || !existingResponseLoaded || ownerMismatch) return;
+    const container = topRef.current?.closest<HTMLElement>('.page-scroll');
+    const sectionCode = form.sections[currentSection]?.section_code;
+    if (!container || !sectionCode) return;
+
+    if (!metadataRef.current.currentSectionCode) {
+      metadataRef.current.currentSectionCode = sectionCode;
+      metadataRef.current.scrollPosition = 0;
+    }
+    const onScroll = () => markViewStateChanged(sectionCode, container.scrollTop);
+    container.addEventListener('scroll', onScroll, { passive: true });
+    return () => container.removeEventListener('scroll', onScroll);
+  }, [currentSection, existingResponseLoaded, form, markViewStateChanged, ownerMismatch]);
+
+  useEffect(() => () => debouncedSaveRef.current?.cancel(), []);
 
   useEffect(() => {
     if (!dirty && !saving) return;
@@ -2124,6 +2280,7 @@ export default function SurveyPage() {
   }, [dirty, saving]);
 
   useEffect(() => registerSessionEndSave(async () => {
+    debouncedSaveRef.current?.cancel();
     try {
       while (saverRef.current.dirty) await save('draft');
     } catch (error) {
@@ -2133,6 +2290,16 @@ export default function SurveyPage() {
   }), [registerSessionEndSave, save]);
 
   useLayoutEffect(() => {
+    if (!form || !existingResponseLoaded) return;
+    if (restoreViewRef.current) {
+      const container = topRef.current?.closest<HTMLElement>('.page-scroll');
+      container?.scrollTo({
+        top: metadataRef.current.scrollPosition ?? 0,
+        behavior: 'auto',
+      });
+      restoreViewRef.current = false;
+      return;
+    }
     scrollSurveyToTop(topRef.current);
   }, [currentSection, form, existingResponseLoaded, location.key]);
 
@@ -2154,11 +2321,40 @@ export default function SurveyPage() {
       }
       const map: Record<number, any> = {};
       r.answers.forEach((a) => { map[a.question_id] = a.answer_value; });
-      metadataRef.current = { startedAt: r.started_at, createdAt: r.created_at };
+      metadataRef.current = {
+        ...metadataRef.current,
+        startedAt: r.started_at,
+        createdAt: r.created_at,
+        unitId: r.unit_id,
+        responseCode: r.response_code,
+        unitCode: r.unit_code,
+        unitCodePendingReason: r.unit_code_pending_reason,
+        revision: r.revision,
+        rejectionReason: r.rejection_reason,
+        rejectedByName: r.rejected_by_name,
+        rejectedAt: r.rejected_at,
+        rejectionSectionCode: r.rejection_section_code,
+        currentSectionCode: r.current_section_code,
+        scrollPosition: r.scroll_position ?? 0,
+      };
+      restoreViewRef.current = true;
+      if (r.current_section_code && !new URLSearchParams(window.location.search).has('section')) {
+        const restoredParams = new URLSearchParams(window.location.search);
+        restoredParams.set('section', r.current_section_code);
+        setSearchParams(restoredParams, { replace: true });
+      }
+      if (r.rejection_reason) {
+        setRejection({
+          reason: r.rejection_reason,
+          reviewer: r.rejected_by_name ?? null,
+          at: r.rejected_at ?? null,
+          sectionCode: r.rejection_section_code ?? null,
+        });
+      }
       answersRef.current = map;
       setAnswers(map);
     }).catch(() => setOwnerMismatch(true)).finally(() => setExistingResponseLoaded(true));
-  }, [id, user?.user_id]);
+  }, [id, setSearchParams, user?.user_id]);
 
   useEffect(() => {
     if (!form || !existingResponseLoaded) return;
@@ -2190,6 +2386,7 @@ export default function SurveyPage() {
     saverRef.current.changed();
     setDirty(true);
     setAnswers(cleanedAnswers);
+    scheduleDebouncedSave();
     setErrors((previous) => {
       const remaining = { ...previous };
       delete remaining[qid];
@@ -2200,7 +2397,7 @@ export default function SurveyPage() {
       }
       return remaining;
     });
-  }, [form]);
+  }, [form, scheduleDebouncedSave]);
 
   if (ownerMismatch) {
     return (
@@ -2421,6 +2618,7 @@ export default function SurveyPage() {
 
   const scrollTop = () => scrollSurveyToTop(topRef.current);
   const setCurrentSection = (index: number) => {
+    markViewStateChanged(form.sections[index].section_code, 0);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('section', form.sections[index].section_code);
     setSearchParams(nextParams);
@@ -2461,6 +2659,7 @@ export default function SurveyPage() {
       ));
       return;
     }
+    debouncedSaveRef.current?.cancel();
     savingRef.current = true;
     exclusiveSaveRef.current = true;
     setSaving(true);
@@ -2524,7 +2723,22 @@ export default function SurveyPage() {
             ? `Saved ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}${dirty ? ' · Unsaved changes' : ''}`
             : dirty ? 'Unsaved changes' : 'No changes to save'}
         </div>
+        <div className="text-small text-muted" style={{ marginBottom: 8 }}>
+          Unit ID: {metadataRef.current.unitCode ?? (
+            metadataRef.current.unitCodePendingReason
+              ? 'pending district code'
+              : metadataRef.current.unitId ? 'not cached' : 'pending sync'
+          )}
+          {' · '}Response ID: {metadataRef.current.responseCode ?? (metadataRef.current.unitId ? 'not cached' : 'pending sync')}
+        </div>
         {saveError && <div className="alert alert-error" role="alert" style={{ marginBottom: 8 }}>{saveError}</div>}
+        {rejection && (
+          <div className="alert alert-error" role="alert" style={{ marginBottom: 10 }}>
+            <strong>Returned by {rejection.reviewer || 'reviewer'}</strong>
+            {rejection.at && ` on ${new Date(rejection.at).toLocaleString()}`}
+            {`: ${rejection.reason}`}
+          </div>
+        )}
 
         {/* Partner branding row: government and NESPAK logos centered beneath the title. */}
         {/* <div aria-label="Punjab Industries and NESPAK" style={{
@@ -2598,6 +2812,11 @@ export default function SurveyPage() {
         {Object.keys(errors).length > 0 && (
           <div className="alert alert-error" style={{ marginBottom: 12 }}>
             ⚠ {Object.keys(errors).length} field{Object.keys(errors).length > 1 ? 's need' : ' needs'} attention.
+          </div>
+        )}
+        {rejection?.sectionCode === section.section_code && (
+          <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}>
+            This section was identified by the reviewer: {rejection.reason}
           </div>
         )}
         

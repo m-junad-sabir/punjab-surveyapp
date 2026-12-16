@@ -7,7 +7,12 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false, watch: { ignored: ['**'] } },
 });
 after(() => server.close());
-const { DraftSaver, AUTOSAVE_INTERVAL_MS } = await server.ssrLoadModule('/src/lib/draftSaver.ts');
+const {
+  AUTOSAVE_INTERVAL_MS,
+  DRAFT_SAVE_DEBOUNCE_MS,
+  DebouncedTask,
+  DraftSaver,
+} = await server.ssrLoadModule('/src/lib/draftSaver.ts');
 
 test('autosave skips unchanged data and uses a ten-second interval', async () => {
   const writes = [];
@@ -19,6 +24,19 @@ test('autosave skips unchanged data and uses a ten-second interval', async () =>
   assert.equal(saver.dirty, false);
   assert.equal(await saver.save(() => 'unused'), false);
   assert.deepEqual(writes, ['first']);
+});
+
+test('debounced task runs only the most recently scheduled save', async () => {
+  const calls = [];
+  const task = new DebouncedTask(10);
+  assert.equal(DRAFT_SAVE_DEBOUNCE_MS, 800);
+
+  task.schedule(() => calls.push('stale'));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  task.schedule(() => calls.push('latest'));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.deepEqual(calls, ['latest']);
 });
 
 test('edits made during a save stay dirty and queued writes use the latest snapshot', async () => {

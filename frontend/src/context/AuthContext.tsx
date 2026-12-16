@@ -1,5 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { api } from '../lib/api';
+import { clearApprovedSurveysCache } from '../components/ApprovedSurveysList';
+import { queryClient } from '../lib/queryCache';
+import { queryPersister } from '../lib/queryPersister';
 import type { User, AuthState } from '../types';
 
 interface AuthContextValue extends AuthState {
@@ -7,6 +10,9 @@ interface AuthContextValue extends AuthState {
   logout: () => void;
   hasPermission: (perm: string) => boolean;
   registerSessionEndSave: (save: () => Promise<void>) => () => void;
+  storagePersistence: 'checking' | 'granted' | 'not-granted' | 'unavailable' | 'error';
+  storagePersistenceError: string;
+  sessionWarning: string;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -22,23 +28,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_KEY),
   );
+  const [storagePersistence, setStoragePersistence] = useState<AuthContextValue['storagePersistence']>('checking');
+  const [storagePersistenceError, setStoragePersistenceError] = useState('');
+  const [sessionWarning, setSessionWarning] = useState('');
   const sessionEndSave = useRef<(() => Promise<void>) | null>(null);
   const endingSession = useRef(false);
+  const startupToken = useRef(token);
 
   const login = useCallback(async (username: string, password: string) => {
     const data = await api.auth.login(username, password);
-    if (navigator.storage?.persist) await navigator.storage.persist().catch(() => false);
     localStorage.setItem(TOKEN_KEY, data.access_token);
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    setSessionWarning('');
     setToken(data.access_token);
     setUser(data.user);
   }, []);
 
   const logout = useCallback(() => {
+    clearApprovedSurveysCache();
+    queryClient.clear();
+    void Promise.resolve(queryPersister.removeClient()).catch((error: unknown) => {
+      console.error('Unable to remove the persisted query cache during sign-out.', error);
+    });
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUser(null);
+    setSessionWarning('');
   }, []);
 
   const registerSessionEndSave = useCallback((save: () => Promise<void>) => {
@@ -66,6 +82,75 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('survey:unauthorized', handleUnauthorized);
   }, [logout]);
 
+  useEffect(() => {
+    if (!token || !user) {
+      setStoragePersistence('unavailable');
+      setStoragePersistenceError('');
+      return;
+    }
+
+    let active = true;
+    const requestPersistence = async () => {
+      const storage = navigator.storage;
+      if (!storage?.persist) {
+        if (active) setStoragePersistence('unavailable');
+        return;
+      }
+
+      try {
+        const granted = await storage.persist();
+        if (active) {
+          setStoragePersistence(granted ? 'granted' : 'not-granted');
+          setStoragePersistenceError('');
+        }
+      } catch (error) {
+        if (active) {
+          setStoragePersistence('error');
+          setStoragePersistenceError(
+            error instanceof Error ? error.message : 'Unable to request persistent storage.',
+          );
+        }
+      }
+    };
+
+    void requestPersistence();
+    return () => { active = false; };
+  }, [token, user]);
+
+  useEffect(() => {
+    const cachedToken = startupToken.current;
+    if (!cachedToken || !user) return;
+
+    let active = true;
+    const verifyCachedSession = async () => {
+      if (!navigator.onLine || localStorage.getItem(TOKEN_KEY) !== cachedToken) return;
+      try {
+        const profile = await api.auth.me();
+        if (
+          active &&
+          localStorage.getItem(TOKEN_KEY) === cachedToken &&
+          profile.user_id === user.user_id
+        ) {
+          const updatedUser = { ...user, ...profile };
+          localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
+          setUser(updatedUser);
+          setSessionWarning('');
+        }
+      } catch {
+        if (active && localStorage.getItem(TOKEN_KEY) === cachedToken) {
+          setSessionWarning('Could not verify the cached session. The saved account remains available; reconnect to verify access.');
+        }
+      }
+    };
+
+    void verifyCachedSession();
+    window.addEventListener('online', verifyCachedSession);
+    return () => {
+      active = false;
+      window.removeEventListener('online', verifyCachedSession);
+    };
+  }, []);
+
   const hasPermission = useCallback(
     (perm: string) => user?.permissions?.includes(perm) ?? false,
     [user],
@@ -73,7 +158,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, isAuthenticated: !!token && !!user, login, logout, hasPermission, registerSessionEndSave }}
+      value={{
+        user,
+        token,
+        isAuthenticated: !!token && !!user,
+        login,
+        logout,
+        hasPermission,
+        registerSessionEndSave,
+        storagePersistence,
+        storagePersistenceError,
+        sessionWarning,
+      }}
     >
       {children}
     </AuthContext.Provider>

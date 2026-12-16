@@ -4,32 +4,43 @@ import { getPhoto, getPhotosForResponse, getResponsesForOwner, getPendingRespons
 import { getDeviceId } from '../lib/deviceId';
 import { useSurvey } from '../context/SurveyContext';
 import { useAuth } from '../context/AuthContext';
+import { queryClient, queryKeys } from '../lib/queryCache';
+import PageSkeleton from '../components/PageSkeleton';
 import type { OfflineResponse, SyncItemResult } from '../types';
 
 export default function SyncPage() {
-  const { isOnline, refreshResponses } = useSurvey();
+  const { isOnline, refreshResponses, refreshReturnedResponses, returnedError } = useSurvey();
   const { user } = useAuth();
   const [all,     setAll]     = useState<OfflineResponse[]>([]);
   const [pending, setPending] = useState<OfflineResponse[]>([]);
   const [results, setResults] = useState<SyncItemResult[]>([]);
   const [logs,    setLogs]    = useState<any[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [loadingLocal, setLoadingLocal] = useState(true);
   const [lastStatus, setLastStatus] = useState<string | null>(null);
   const [error,   setError]   = useState('');
 
   const load = async () => {
+    setLoadingLocal(true);
     if (!user?.user_id) {
       setAll([]);
       setPending([]);
       setLogs([]);
+      setLoadingLocal(false);
       return;
     }
-    setAll(await getResponsesForOwner(user.user_id));
-    setPending(await getPendingResponsesForOwner(user.user_id));
-    setLogs(await getSyncLogs(user.user_id));
+    try {
+      setAll(await getResponsesForOwner(user.user_id));
+      setPending(await getPendingResponsesForOwner(user.user_id));
+      setLogs(await getSyncLogs(user.user_id));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load local sync data.');
+    } finally {
+      setLoadingLocal(false);
+    }
   };
 
-  useEffect(() => { load(); }, [user?.user_id]);
+  useEffect(() => { void load(); }, [user?.user_id]);
 
   const handleSync = async () => {
     if (!isOnline)       { alert('You are offline. Connect to internet to sync.'); return; }
@@ -47,6 +58,7 @@ export default function SyncPage() {
         const localPhotos = await getPhotosForResponse(response.response_id);
         for (const photoId of photoIds) {
           const photo = localPhotos.find((candidate) => candidate.photo_id === photoId) ?? await getPhoto(photoId);
+          if (!photo && response.rejection_reason) continue;
           if (!photo || photo.owner_id !== user?.user_id || photo.response_id !== response.response_id) {
             throw new Error('A required photo is missing from this account’s local storage. Reopen the survey and recapture it.');
           }
@@ -60,6 +72,7 @@ export default function SyncPage() {
           response_id:    r.response_id,
           surveyor_id:    r.surveyor_id,
           form_id:        r.form_id,
+          unit_id:        r.unit_id,
           gps_lat:        r.gps_lat,
           gps_lng:        r.gps_lng,
           gps_accuracy_m: r.gps_accuracy_m,
@@ -77,6 +90,7 @@ export default function SyncPage() {
       for (const result of data.results ?? []) {
         const local = pending.find((r) => r.response_id === result.response_id);
         if (local) {
+          const resubmitted = result.status === 'synced' || result.status === 'duplicate_flagged';
           await saveResponse({
             ...local,
             sync_status: result.status === 'synced' ||
@@ -84,6 +98,14 @@ export default function SyncPage() {
               result.status === 'already_synced'
               ? 'synced'
               : 'failed',
+            revision: result.revision ?? local.revision,
+            response_code: result.response_code ?? local.response_code ?? null,
+            unit_code: result.unit_code ?? local.unit_code ?? null,
+            unit_code_pending_reason: result.unit_code_pending_reason ?? local.unit_code_pending_reason ?? null,
+            rejection_reason: resubmitted ? null : local.rejection_reason,
+            rejected_by_name: resubmitted ? null : local.rejected_by_name,
+            rejected_at: resubmitted ? null : local.rejected_at,
+            rejection_section_code: resubmitted ? null : local.rejection_section_code,
           });
         }
       }
@@ -97,6 +119,8 @@ export default function SyncPage() {
       });
 
       await refreshResponses();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.unitsPrefix(user!.user_id) });
+      await refreshReturnedResponses(true);
       await load();
     } catch (err: any) {
       setError(err?.message ?? 'Sync failed. Please try again.');
@@ -119,6 +143,8 @@ export default function SyncPage() {
     : s === 'already_synced'    ? 'badge-blue'
     : 'badge-red';
 
+  if (loadingLocal) return <PageSkeleton />;
+
   return (
     <div>
       <h1 style={{ marginBottom: 20 }}>🔄 Sync Data</h1>
@@ -132,6 +158,9 @@ export default function SyncPage() {
       </div>
 
       {error && <div className="alert alert-error" style={{ marginBottom: 20 }}>{error}</div>}
+      {returnedError && <div className="alert alert-error" role="alert" style={{ marginBottom: 20 }}>
+        Unable to refresh returned surveys: {returnedError}
+      </div>}
 
       {/* KPIs */}
       <div className="grid grid-4" style={{ marginBottom: 24 }}>
@@ -191,7 +220,7 @@ export default function SyncPage() {
               }}>
                 <div className="flex items-center justify-between">
                   <span className="text-small" style={{ fontFamily: 'monospace' }}>
-                    {r.response_id.slice(0, 8)}…
+                    {r.response_code ?? r.response_id.slice(0, 8) + '…'}
                   </span>
                   <span className={`badge ${statusBadge(r.status)}`}>
                     {r.status.replace(/_/g, ' ')}
@@ -200,6 +229,12 @@ export default function SyncPage() {
                 {r.is_duplicate && (
                   <div className="text-small" style={{ color: 'var(--warning)', marginTop: 4 }}>
                     ⚠️ Duplicate flagged — supervisor review needed
+                  </div>
+                )}
+                {(r.response_code || r.unit_code || r.unit_code_pending_reason) && (
+                  <div className="text-small" style={{ marginTop: 4 }}>
+                    <span>{r.unit_code ?? 'Unit ID pending district code'}</span>
+                    <span> · {r.response_code ?? 'Response ID pending sync'}</span>
                   </div>
                 )}
                 <div className="text-small text-muted" style={{ marginTop: 2 }}>{r.message}</div>

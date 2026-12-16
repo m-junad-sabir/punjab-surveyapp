@@ -1,40 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth }   from '../context/AuthContext';
 import { useSurvey } from '../context/SurveyContext';
 import { api } from '../lib/api';
-import { downloadSurveyPdf } from '../lib/surveyPdf';
-import { getSurveyUnitName } from '../lib/surveyResponse';
+import { queryKeys } from '../lib/queryCache';
+import ApprovedSurveysList from '../components/ApprovedSurveysList';
 
 export default function DashboardPage() {
   const { user, hasPermission } = useAuth();
   const { form, fetchForm, formLoading, formError, isOnline, pendingCount, responses } = useSurvey();
-  const [pendingUnits, setPendingUnits] = useState(0);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (hasPermission('SURVEY_CONFIRM') && isOnline) {
-      api.units.list()
-        .then((us) => setPendingUnits(us.filter((u: any) => u.approval_status === 'PENDING').length))
-        .catch(() => {});
-    }
-  }, [hasPermission, isOnline]);
-
-  const stats = {
-    total:   responses.length,
-    synced:  responses.filter((r) => r.sync_status === 'synced').length,
-    pending: responses.filter((r) => r.sync_status === 'pending_sync').length,
-    draft:   responses.filter((r) => r.sync_status === 'draft').length,
-  };
-
-  const recentResponses = responses.slice(0, 3);
-
-  const statusChip: Record<string, string> = {
-    draft:        'chip-neutral',
-    pending_sync: 'chip-warning',
-    synced:       'chip-success',
-    failed:       'chip-danger',
-  };
+  const canReview = hasPermission('SURVEY_CONFIRM');
+  const { data: pendingUnitCount, error: pendingUnitsError } = useQuery({
+    queryKey: queryKeys.pendingUnits(user?.user_id ?? ''),
+    queryFn: async () => (await api.units.list(1, 1)).pending_count,
+    enabled: canReview && isOnline && Boolean(user?.user_id),
+  });
+  const pendingUnits = canReview ? pendingUnitCount ?? 0 : 0;
 
   return (
     <div style={{ paddingBottom: 8 }}>
@@ -73,7 +55,7 @@ export default function DashboardPage() {
                   border: 'none', borderRadius: 4, padding: '4px 10px',
                   fontSize: 11, fontWeight: 700, cursor: 'pointer',
                 }}
-                onClick={fetchForm}
+                onClick={() => fetchForm(true)}
                 disabled={!isOnline || formLoading}
               >
                 {formLoading ? '…' : 'Download'}
@@ -143,7 +125,15 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="list-item" style={{ cursor: 'pointer' }} onClick={fetchForm}>
+        {canReview && pendingUnitsError && (
+          <div className="list-item" role="alert">
+            <div className="list-item-sub">
+              {pendingUnitsError instanceof Error ? pendingUnitsError.message : 'Unable to load pending review count.'}
+            </div>
+          </div>
+        )}
+
+        <div className="list-item" style={{ cursor: 'pointer' }} onClick={() => fetchForm(true)}>
           <div className="list-item-icon" style={{ background: 'var(--primary-bg)' }}>⬇</div>
           <div className="list-item-body">
             <div className="list-item-title">Refresh Survey Form</div>
@@ -155,45 +145,14 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ── Recent surveys ── */}
-      {recentResponses.length > 0 && (
-        <div style={{ background: '#fff', marginBottom: 8 }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '14px 14px 6px',
-          }}>
-            <span className="section-header" style={{ padding: 0 }}>Recent Surveys</span>
-            <Link to="/surveys" style={{ fontSize: 12, color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
-              See All
-            </Link>
-          </div>
-
-          {recentResponses.map((r) => (
-            <div key={r.response_id} className="list-item">
-              <div className="list-item-icon" style={{ fontSize: 18 }}>🏭</div>
-              <div className="list-item-body">
-                <div className="list-item-title truncate">{getSurveyUnitName(r)}</div>
-                <div className="list-item-sub">
-                  {new Date(r.created_at).toLocaleDateString()} · {r.answers.length} answers
-                </div>
-              </div>
-              <span className={`chip ${statusChip[r.sync_status] ?? 'chip-neutral'}`}>
-                {r.sync_status === 'draft' ? 'Save' : r.sync_status.replace('_', ' ')}
-              </span>
-              <button
-                className="btn btn-outline btn-sm"
-                onClick={() => {
-                  void downloadSurveyPdf(r, form).catch((error: unknown) => {
-                    window.alert(error instanceof Error ? error.message : 'Unable to generate the survey PDF.');
-                  });
-                }}
-                aria-label={`Download PDF for ${getSurveyUnitName(r)}`}
-              >
-                ⬇ PDF
-              </button>
-            </div>
-          ))}
-        </div>
+      {/* ── Approved surveys (server, 10 per page) ── */}
+      {user?.user_id && (
+        <ApprovedSurveysList
+          key={user.user_id}
+          userId={user.user_id}
+          isOnline={isOnline}
+          responses={responses}
+        />
       )}
     </div>
   );

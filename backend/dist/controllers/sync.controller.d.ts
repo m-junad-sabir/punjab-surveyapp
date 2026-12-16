@@ -19,6 +19,26 @@ export declare class SyncController {
         status: string;
         results: import("../bll/services/sync.service").SyncItemResult[];
     }>;
+    getReturnedResponse(id: string, user: any): Promise<{
+        response_id: string;
+        unit_id: string;
+        unit_name: string;
+        response_code: string;
+        unit_code: string;
+        form_id: number;
+        device_id: string;
+        gps_lat: number;
+        gps_lng: number;
+        gps_accuracy_m: number;
+        started_at: string;
+        submitted_at: string;
+        revision: number;
+        rejection_reason: string;
+        rejected_by_name: string;
+        rejected_at: string;
+        rejection_section_code: string;
+        answers: import("../bll/services/sync.service").AnswerPayload[];
+    }>;
 }
 export declare class AttachmentController {
     private readonly photoService;

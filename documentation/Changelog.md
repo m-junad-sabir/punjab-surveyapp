@@ -2,6 +2,112 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-16 — Workplan 4 Phase 8: district-based user hierarchy
+
+### Added
+
+- Added district assignment history for supervisors and surveyors, with admin and supervisor assignment-management APIs plus district team and progress endpoints.
+- Login and `/auth/me` now return assigned districts. Sync validates the surveyor's assignment and stores the response district and its assigned supervisor.
+- Scoped supervisor unit/review and attachment access to active district assignments; added assigned-district-first selection in the survey form.
+- Added migration 20 and updated the fresh-install schema for district assignments and response district scope.
+
+### Validation
+
+- Backend type-check and production build passed; all 20 Jest suites passed (225 tests). Frontend type-check and production build passed; 76 of 77 frontend tests passed, with the existing login-branding assertion still failing.
+- Migration 20 has not been applied to a live database; initial user assignments still need to be populated by an administrator.
+
+## 2026-12-16 — Workplan 4 Phase 7: performance and caching
+
+### Added
+
+- Added HTTP compression and SHA-256 ETags for the active survey form. Authenticated form requests now use private revalidation and return `304 Not Modified` when unchanged.
+- Added data-source initialization and login-query timings, login `Server-Timing` headers, and a production warning when `DATABASE_URL` appears to use a direct Neon endpoint.
+- Lazy-loaded every page with skeleton fallbacks. Survey, approved, returned, supervisor-unit, and unit-detail data now use a persisted TanStack Query cache; account-specific keys are user-scoped and logout clears the cache.
+- Added idle prefetching for the form (including its reference data), the first approved-surveys page, and returned surveys. Added explicit refresh controls for returned surveys and unit details.
+- Restricted service-worker API caching to GET requests for the active form and reference paths, using `VITE_API_BASE_URL`; auth and mutation requests are excluded.
+
+### Changed
+
+- Login now includes a `districts` array. It is empty until district assignments are introduced in Phase 8.
+
+### Validation
+
+- Frontend and backend TypeScript checks and production builds passed. Backend Jest passed (18 suites, 213 tests); the focused ETag and controller tests passed (4 tests).
+- Frontend tests passed 76 of 77. The only failure is the existing login-branding assertion that conflicts with the rendered logos.
+- No live Neon or Render measurements were taken, and `DATABASE_URL` was not inspected. The first-after-startup login timing is not a verified Render cold-start measurement; pooled-endpoint use remains unverified.
+
+## 2026-12-16 — Workplan 4 Phase 6: session and content safety
+
+### Added
+
+- Draft changes now save 800 ms after the last edit and on `pagehide`, while retaining the 10-second and page-hidden safeguards.
+- Drafts now retain the active questionnaire section and scroll position and restore them when reopened.
+- The app requests persistent browser storage after sign-in and displays whether the browser granted it in Settings.
+- Cached sign-in remains immediately available at startup while the saved token is checked in the background; verification errors are shown without discarding the offline session.
+
+### Validation
+
+- Frontend TypeScript check and production build passed. The focused draft-saving and survey-page tests passed (7 tests). The full frontend suite passed 76 of 77 tests; its only failure is the existing login-branding assertion that conflicts with the rendered login logos.
+
+## 2026-12-16 — Workplan 4 Phase 5: formal IDs
+
+### Added
+
+- Added rerunnable migration 19 to map the 36 supplied district short codes, backfill unit and response IDs, and report unmapped districts.
+- Sync now assigns stable `PIU_<PSIC>_<DST>_<NNNNN>` unit codes from one Punjab-wide sequence, separate from the global `PIS_<NNNNN>` response sequence. Unmapped districts do not block response sync or consume a unit number.
+- Added formal-code search to the review queue and returned both codes in sync results and survey/unit list/detail responses.
+- Added formal IDs or pending-ID states to survey cards, the review queue, survey PDFs, and the questionnaire.
+
+### Validation
+
+- Backend Jest passed (16 suites, 209 tests); backend build and both TypeScript checks passed. Frontend build passed; 75 of 76 frontend tests passed, with the login-branding assertion still failing. Migration execution remains owner-managed.
+- The Punjab-wide correction passed 95 focused backend tests and a TypeScript check. Disposable PostgreSQL verified cross-district backfill, concurrent allocation, migration reruns, and preservation of issued codes.
+
+## 2026-12-15 — Workplan 4 Phase 2: survey lists
+
+### Added
+
+- Added Home counters for approved, awaiting-review, returned, and locally saved draft surveys. Home now shows approved surveys instead of recent local responses; drafts remain on My Surveys.
+- Added paginated industrial-unit results with status filters and a total pending count. Surveyors are temporarily limited to units they created; reviewer/view-all/admin permissions retain broad access until Phase 8 adds district assignments.
+- Added the rerunnable migration and fresh-schema partial index for newest-first approved-survey queries.
+
+### Changed
+
+- The approved-survey endpoint now returns the workplan's item fields, pagination metadata, status counts, and latest approval remarks. `response_code` is null pending Phase 5 formal IDs.
+- The supervisor queue now requests pages and filters on the server.
+
+### Validation
+
+- Backend Jest passed (13 suites, 194 tests) and both TypeScript checks passed. Frontend production build passed; frontend tests passed 75 of 76, with the pre-existing login-branding assertion still failing. Owner-managed migration remains outstanding.
+
+## 2026-12-15 — Workplan 4 Phase 1 and Approved Surveys on Home
+
+### Added
+
+- Added a Switch camera control when multiple cameras are detected during photo capture.
+- Added `GET /surveys/mine?status=CONFIRMED&page=N` for the signed-in surveyor's approved surveys. Results are ordered by most recent approval, return 10 per page, include total/page metadata, and are isolated to the authenticated user.
+- Added a Home-page “My Approved Surveys” list with unit name, unit code, district, approval date, an empty state, and Previous/Next pagination controls.
+- Added session caching of pages already fetched; cached pages remain available offline until logout, when the cache is cleared.
+- Added backend tests for page size, ordering, owner scoping, page-number fallback, and approval status updates.
+
+### Changed
+
+- The PWA manifest now allows portrait and landscape orientations.
+
+### Fixed
+
+- Camera capture now prefers the environment-facing camera without requiring it, and retries with default video constraints when the preferred camera is unavailable.
+- Unit approval and rejection now update the associated survey responses awaiting review, including when the client does not supply a response ID. This allows newly approved responses to appear in the approved-surveys list. Existing approvals are also recognized from the unit approval log.
+
+### Planning
+
+- Recorded the decision to keep Render on the Free plan, use the current 36 district mappings as supplied for now, and preserve the Dashboard prototype’s existing colors, UI design, theme, and KPIs while adding features.
+
+### Validation
+
+- Backend TypeScript check passed; backend Jest passed (13 suites, 188 tests).
+- Frontend TypeScript check and production build passed. Focused camera and photo tests passed. Frontend tests passed 73 of 74; the existing login-branding test still fails because the rendered page includes the logos.
+
 ## 2026-11-18 — Workplan 1 Phases 6, 12, and 13
 
 ### Added

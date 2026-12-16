@@ -8,8 +8,11 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
+const common_2 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const jwt_1 = require("@nestjs/jwt");
+const typeorm_2 = require("typeorm");
+const perf_hooks_1 = require("perf_hooks");
 const database_config_1 = require("./database/database.config");
 const user_entity_1 = require("./dal/entities/user.entity");
 const role_entity_1 = require("./dal/entities/role.entity");
@@ -27,17 +30,39 @@ const sync_service_1 = require("./bll/services/sync.service");
 const industrial_unit_service_1 = require("./bll/services/industrial-unit.service");
 const photo_service_1 = require("./bll/services/photo.service");
 const photo_storage_service_1 = require("./bll/services/photo-storage.service");
+const survey_response_service_1 = require("./bll/services/survey-response.service");
+const district_assignment_service_1 = require("./bll/services/district-assignment.service");
 const auth_controller_1 = require("./controllers/auth.controller");
 const survey_form_controller_1 = require("./controllers/survey-form.controller");
 const sync_controller_1 = require("./controllers/sync.controller");
 const industrial_unit_controller_1 = require("./controllers/industrial-unit.controller");
+const survey_response_controller_1 = require("./controllers/survey-response.controller");
+const district_assignment_controller_1 = require("./controllers/district-assignment.controller");
+const databaseLogger = new common_2.Logger('Database');
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
 exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
         imports: [
-            typeorm_1.TypeOrmModule.forRoot((0, database_config_1.getDatabaseConfig)()),
+            typeorm_1.TypeOrmModule.forRootAsync({
+                useFactory: database_config_1.getDatabaseConfig,
+                dataSourceFactory: async (options) => {
+                    if (!options)
+                        throw new Error('Database options are required.');
+                    const startedAt = perf_hooks_1.performance.now();
+                    const dataSource = new typeorm_2.DataSource(options);
+                    try {
+                        await dataSource.initialize();
+                        databaseLogger.log(`DataSource initialization completed in ${(perf_hooks_1.performance.now() - startedAt).toFixed(1)} ms.`);
+                        return dataSource;
+                    }
+                    catch (error) {
+                        databaseLogger.error(`DataSource initialization failed after ${(perf_hooks_1.performance.now() - startedAt).toFixed(1)} ms.`);
+                        throw error;
+                    }
+                },
+            }),
             typeorm_1.TypeOrmModule.forFeature([
                 user_entity_1.User,
                 role_entity_1.Role,
@@ -63,6 +88,8 @@ exports.AppModule = AppModule = __decorate([
             sync_controller_1.SyncController,
             sync_controller_1.AttachmentController,
             industrial_unit_controller_1.IndustrialUnitController,
+            survey_response_controller_1.SurveyResponseController,
+            district_assignment_controller_1.DistrictAssignmentController,
         ],
         providers: [
             auth_service_1.AuthService,
@@ -71,6 +98,8 @@ exports.AppModule = AppModule = __decorate([
             industrial_unit_service_1.IndustrialUnitService,
             photo_service_1.PhotoService,
             photo_storage_service_1.PhotoStorageService,
+            survey_response_service_1.SurveyResponseService,
+            district_assignment_service_1.DistrictAssignmentService,
         ],
     })
 ], AppModule);

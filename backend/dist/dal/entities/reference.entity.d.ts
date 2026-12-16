@@ -5,6 +5,7 @@ export declare abstract class NamedReference {
 }
 export declare class District extends NamedReference {
     division_id: number;
+    short_code: string | null;
 }
 export declare class Tehsil extends NamedReference {
     district_id: number;
