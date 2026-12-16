@@ -1,34 +1,22 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth }   from '../context/AuthContext';
 import { useSurvey } from '../context/SurveyContext';
 import { api } from '../lib/api';
+import { queryKeys } from '../lib/queryCache';
 import ApprovedSurveysList from '../components/ApprovedSurveysList';
 
 export default function DashboardPage() {
   const { user, hasPermission } = useAuth();
   const { form, fetchForm, formLoading, formError, isOnline, pendingCount, responses } = useSurvey();
-  const [pendingUnits, setPendingUnits] = useState(0);
-  const [pendingUnitsError, setPendingUnitsError] = useState('');
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!hasPermission('SURVEY_CONFIRM')) {
-      setPendingUnits(0);
-      setPendingUnitsError('');
-      return;
-    }
-    if (hasPermission('SURVEY_CONFIRM') && isOnline) {
-      api.units.list(1, 1)
-        .then((result) => {
-          setPendingUnits(result.pending_count);
-          setPendingUnitsError('');
-        })
-        .catch((error: unknown) => {
-          setPendingUnitsError(error instanceof Error ? error.message : 'Unable to load pending review count.');
-        });
-    }
-  }, [hasPermission, isOnline]);
+  const canReview = hasPermission('SURVEY_CONFIRM');
+  const { data: pendingUnitCount, error: pendingUnitsError } = useQuery({
+    queryKey: queryKeys.pendingUnits(user?.user_id ?? ''),
+    queryFn: async () => (await api.units.list(1, 1)).pending_count,
+    enabled: canReview && isOnline && Boolean(user?.user_id),
+  });
+  const pendingUnits = canReview ? pendingUnitCount ?? 0 : 0;
 
   return (
     <div style={{ paddingBottom: 8 }}>
@@ -67,7 +55,7 @@ export default function DashboardPage() {
                   border: 'none', borderRadius: 4, padding: '4px 10px',
                   fontSize: 11, fontWeight: 700, cursor: 'pointer',
                 }}
-                onClick={fetchForm}
+                onClick={() => fetchForm(true)}
                 disabled={!isOnline || formLoading}
               >
                 {formLoading ? '…' : 'Download'}
@@ -137,13 +125,15 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {hasPermission('SURVEY_CONFIRM') && pendingUnitsError && (
+        {canReview && pendingUnitsError && (
           <div className="list-item" role="alert">
-            <div className="list-item-sub">{pendingUnitsError}</div>
+            <div className="list-item-sub">
+              {pendingUnitsError instanceof Error ? pendingUnitsError.message : 'Unable to load pending review count.'}
+            </div>
           </div>
         )}
 
-        <div className="list-item" style={{ cursor: 'pointer' }} onClick={fetchForm}>
+        <div className="list-item" style={{ cursor: 'pointer' }} onClick={() => fetchForm(true)}>
           <div className="list-item-icon" style={{ background: 'var(--primary-bg)' }}>⬇</div>
           <div className="list-item-body">
             <div className="list-item-title">Refresh Survey Form</div>

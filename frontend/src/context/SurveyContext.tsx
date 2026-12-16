@@ -6,6 +6,7 @@ import {
   useCallback,
   ReactNode,
 } from 'react';
+import { useIsRestoring } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import {
   revision18FormError,
@@ -23,6 +24,8 @@ import {
   saveResponse,
 } from '../lib/db';
 import { getDeviceId } from '../lib/deviceId';
+import { queryClient, queryKeys } from '../lib/queryCache';
+import { scheduleIdle } from '../lib/scheduleIdle';
 import type { SurveyForm, OfflineResponse, ReturnedResponsePayload } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -39,12 +42,12 @@ interface SurveyContextValue {
   form:             SurveyForm | null;
   formLoading:      boolean;
   formError:        string | null;
-  fetchForm:        () => Promise<void>;
+  fetchForm:        (force?: boolean) => Promise<void>;
   clearCachedForm:  () => Promise<void>;
   responses:        OfflineResponse[];
   pendingCount:     number;
   refreshResponses: () => Promise<void>;
-  refreshReturnedResponses: () => Promise<void>;
+  refreshReturnedResponses: (force?: boolean) => Promise<void>;
   returnedError:    string | null;
   isOnline:         boolean;
 }
@@ -53,6 +56,7 @@ const SurveyContext = createContext<SurveyContextValue | null>(null);
 
 export function SurveyProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, user } = useAuth();
+  const isRestoring = useIsRestoring();
   const [form,         setForm]         = useState<SurveyForm | null>(null);
   const [formLoading,  setFormLoading]  = useState(false);
   const [formError,    setFormError]    = useState<string | null>(null);
@@ -74,34 +78,38 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ── Fetch form from server ───────────────────────────────────────────────
-  const fetchForm = useCallback(async () => {
+  const fetchForm = useCallback(async (force = false) => {
     setFormLoading(true);
     setFormError(null);
     try {
-      const data = await api.form.getActive();
-      if (data.version < MINIMUM_FORM_VERSION) {
-        throw new Error(
-          `The server survey form is version ${data.version}; run database/migrate_full_questionnaire.sql to load the complete questionnaire.`,
-        );
-      }
-      const photoQuestionCodes = new Set(
-        data.sections
-          .flatMap((section) => section.questions)
-          .filter((question) => question.answer_type === 'PHOTO')
-          .map((question) => question.question_code),
-      );
-      if (!photoQuestionCodes.has('L_PHOTO_INTERVIEW_SESSION') ||
-          !photoQuestionCodes.has('L_PHOTO_ENTRANCE_SIGNBOARD')) {
-        throw new Error('Photo Evidence is missing from the active form. Run database/migration_05_photo_evidence.sql, then download the form again.');
-      }
-      const revisionError = revision18FormError(data);
-      if (revisionError) throw new Error(revisionError);
-      const sectionHRevisionError = revision19FormError(data);
-      if (sectionHRevisionError) throw new Error(sectionHRevisionError);
-      const sectionIJRevisionError = revision20FormError(data);
-      if (sectionIJRevisionError) throw new Error(sectionIJRevisionError);
-      const sectionKRevisionError = revision21FormError(data);
-      if (sectionKRevisionError) throw new Error(sectionKRevisionError);
+      const data = await queryClient.fetchQuery({
+        queryKey: queryKeys.activeForm(CURRENT_FORM_CACHE_REVISION),
+        queryFn: async () => {
+          const downloaded = await api.form.getActive();
+          if (downloaded.version < MINIMUM_FORM_VERSION) {
+            throw new Error(
+              `The server survey form is version ${downloaded.version}; run database/migrate_full_questionnaire.sql to load the complete questionnaire.`,
+            );
+          }
+          const photoQuestionCodes = new Set(
+            downloaded.sections
+              .flatMap((section) => section.questions)
+              .filter((question) => question.answer_type === 'PHOTO')
+              .map((question) => question.question_code),
+          );
+          if (!photoQuestionCodes.has('L_PHOTO_INTERVIEW_SESSION') ||
+              !photoQuestionCodes.has('L_PHOTO_ENTRANCE_SIGNBOARD')) {
+            throw new Error('Photo Evidence is missing from the active form. Run database/migration_05_photo_evidence.sql, then download the form again.');
+          }
+          const formRevisionError = revision18FormError(downloaded) ??
+            revision19FormError(downloaded) ??
+            revision20FormError(downloaded) ??
+            revision21FormError(downloaded);
+          if (formRevisionError) throw new Error(formRevisionError);
+          return downloaded;
+        },
+        staleTime: force ? 0 : Infinity,
+      });
       const currentForm = {
         ...data,
         client_cache_revision: CURRENT_FORM_CACHE_REVISION,
@@ -118,35 +126,10 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
 
   const clearCachedForm = useCallback(async () => {
     await clearSurveyForm();
+    queryClient.removeQueries({ queryKey: queryKeys.activeForm(CURRENT_FORM_CACHE_REVISION) });
     setForm(null);
     setFormError('Cached questionnaire cleared. Download it again before creating a survey.');
   }, []);
-
-  // ── On mount: load cache, then silently refresh if online or stale ───────
-  useEffect(() => {
-    getSurveyForm().then((cached) => {
-      if (
-        cached &&
-        cached.version >= MINIMUM_FORM_VERSION &&
-        cached.client_cache_revision === CURRENT_FORM_CACHE_REVISION
-      ) {
-        setForm(cached);
-      } else if (cached) {
-        setForm(null);
-      }
-
-      const isStale = !cached ||
-        cached.version < MINIMUM_FORM_VERSION ||
-        cached.client_cache_revision !== CURRENT_FORM_CACHE_REVISION;
-
-      if (isAuthenticated && (navigator.onLine || isStale)) {
-        fetchForm().catch(() => {
-          // Offline and no/stale cache — form stays null; Dashboard shows warning
-        });
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
 
   // ── Response list ────────────────────────────────────────────────────────
   const refreshResponses = useCallback(async () => {
@@ -161,11 +144,15 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
     setPendingCount(pending.length);
   }, [user?.user_id]);
 
-  const refreshReturnedResponses = useCallback(async () => {
+  const refreshReturnedResponses = useCallback(async (force = false) => {
     if (!isAuthenticated || !user?.user_id || !isOnline) return;
     setReturnedError(null);
     try {
-      const returned = await api.surveys.returned();
+      const returned = await queryClient.fetchQuery({
+        queryKey: queryKeys.returnedSurveys(user.user_id),
+        queryFn: api.surveys.returned,
+        staleTime: force ? 0 : Infinity,
+      });
       const returnedIds = new Set(returned.map((item) => item.response_id));
       const localResponses = await getResponsesForOwner(user.user_id);
       for (const local of localResponses) {
@@ -188,7 +175,11 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
           if (local && local.surveyor_id !== user.user_id) continue;
           let payload: ReturnedResponsePayload | OfflineResponse;
           try {
-            payload = await api.sync.getReturnedResponse(item.response_id);
+            payload = await queryClient.fetchQuery({
+              queryKey: queryKeys.returnedResponse(user.user_id, item.response_id),
+              queryFn: () => api.sync.getReturnedResponse(item.response_id),
+              staleTime: force ? 0 : Infinity,
+            });
           } catch (error) {
             const isLegacyPayload = error instanceof Error &&
               error.message.includes('predates offline recovery data');
@@ -233,9 +224,53 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, isOnline, refreshResponses, user?.user_id]);
 
+  // ── Load the local form immediately, then warm API data during idle time ──
   useEffect(() => {
-    void refreshReturnedResponses();
-  }, [refreshReturnedResponses]);
+    let active = true;
+    let cancelIdle = () => {};
+    void getSurveyForm().then((cached) => {
+      if (!active) return;
+      if (
+        cached &&
+        cached.version >= MINIMUM_FORM_VERSION &&
+        cached.client_cache_revision === CURRENT_FORM_CACHE_REVISION
+      ) {
+        setForm(cached);
+      } else if (cached) {
+        setForm(null);
+      }
+
+      const isStale = !cached ||
+        cached.version < MINIMUM_FORM_VERSION ||
+        cached.client_cache_revision !== CURRENT_FORM_CACHE_REVISION;
+      const hasCachedApiForm = Boolean(
+        queryClient.getQueryData(queryKeys.activeForm(CURRENT_FORM_CACHE_REVISION)),
+      );
+
+      if (isAuthenticated && isOnline && !isRestoring) {
+        cancelIdle = scheduleIdle(() => {
+          if (!active) return;
+          void fetchForm(isStale && !hasCachedApiForm);
+          if (user?.user_id) {
+            void queryClient.prefetchQuery({
+              queryKey: queryKeys.approvedSurveys(user.user_id, 1),
+              queryFn: () => api.surveys.mineApproved(1),
+              staleTime: Infinity,
+            });
+            void refreshReturnedResponses();
+          }
+        });
+      }
+    }).catch((error: unknown) => {
+      if (active) {
+        setFormError(error instanceof Error ? error.message : 'Unable to load the cached survey form.');
+      }
+    });
+    return () => {
+      active = false;
+      cancelIdle();
+    };
+  }, [fetchForm, isAuthenticated, isOnline, isRestoring, refreshReturnedResponses, user?.user_id]);
 
   useEffect(() => { refreshResponses(); }, [refreshResponses]);
 

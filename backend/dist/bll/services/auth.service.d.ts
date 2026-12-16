@@ -23,6 +23,8 @@ export declare class AuthService {
     private readonly userRepo;
     private readonly dataSource;
     private readonly jwtService;
+    private readonly logger;
+    private firstSuccessfulLogin;
     constructor(userRepo: Repository<User>, dataSource: DataSource, jwtService: JwtService);
     register(dto: RegisterDto): Promise<{
         message: string;

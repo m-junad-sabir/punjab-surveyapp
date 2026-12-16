@@ -1,16 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { getHomeSurveyCounts } from '../lib/homeSurveyCounts';
-import type { ApprovedSurveyPage, OfflineResponse } from '../types';
-
-// Pages already fetched this session, keyed by user so accounts never share data.
-const pageCache = new Map<string, ApprovedSurveyPage>();
+import { queryClient, queryKeys } from '../lib/queryCache';
+import { ListSkeleton } from './PageSkeleton';
+import type { OfflineResponse } from '../types';
 
 export function clearApprovedSurveysCache() {
-  pageCache.clear();
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('survey:approved-surveys-cache-cleared'));
-  }
+  queryClient.removeQueries({ queryKey: ['surveys', 'approved'] });
 }
 
 interface Props {
@@ -21,51 +18,18 @@ interface Props {
 
 export default function ApprovedSurveysList({ userId, isOnline, responses }: Props) {
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<ApprovedSurveyPage | null>(() => pageCache.get(`${userId}:1`) ?? null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [cacheRevision, setCacheRevision] = useState(0);
-
-  useEffect(() => {
-    const clearCurrentPage = () => {
-      setData(null);
-      setPage(1);
-      setError(null);
-      setCacheRevision((revision) => revision + 1);
-    };
-    window.addEventListener('survey:approved-surveys-cache-cleared', clearCurrentPage);
-    return () => window.removeEventListener('survey:approved-surveys-cache-cleared', clearCurrentPage);
-  }, []);
-
-  useEffect(() => {
-    const key = `${userId}:${page}`;
-    const cached = pageCache.get(key);
-    if (cached) {
-      setData(cached);
-      setError(null);
-      return;
-    }
-    if (!isOnline) {
-      setError('Offline — connect to load approved surveys.');
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    api.surveys.mineApproved(page)
-      .then((result) => {
-        pageCache.set(key, result);
-        if (!cancelled) setData(result);
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Unable to load approved surveys.');
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [userId, page, isOnline, cacheRevision]);
-
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: queryKeys.approvedSurveys(userId, page),
+    queryFn: () => api.surveys.mineApproved(page),
+    enabled: isOnline,
+  });
   const totalPages = data?.totalPages ?? 0;
   const counts = getHomeSurveyCounts(data?.counts ?? null, responses);
+  const errorMessage = error instanceof Error
+    ? error.message
+    : !isOnline && !data
+      ? 'Offline — connect to load approved surveys.'
+      : '';
 
   return (
     <div style={{ background: '#fff', marginBottom: 8 }}>
@@ -74,7 +38,12 @@ export default function ApprovedSurveysList({ userId, isOnline, responses }: Pro
         padding: '14px 14px 6px',
       }}>
         <span className="section-header" style={{ padding: 0 }}>My Approved Surveys</span>
-        {data && <span className="chip chip-success">{data.total}</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {data && <span className="chip chip-success">{data.total}</span>}
+          <button className="btn btn-ghost btn-sm" onClick={() => void refetch()} disabled={!isOnline || isFetching}>
+            {isFetching ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       <div
@@ -98,17 +67,15 @@ export default function ApprovedSurveysList({ userId, isOnline, responses }: Pro
         ))}
       </div>
 
-      {loading && !data && (
-        <div className="list-item"><span className="spinner spinner-sm" /></div>
-      )}
+      {isLoading && !data && <ListSkeleton rows={2} />}
 
-      {error && (
+      {errorMessage && (
         <div className="list-item">
-          <div className="list-item-sub">{error}</div>
+          <div className="list-item-sub">{errorMessage}</div>
         </div>
       )}
 
-      {data && data.items.length === 0 && !loading && (
+      {data && data.items.length === 0 && !isLoading && (
         <div className="list-item">
           <div className="list-item-sub">No approved surveys yet.</div>
         </div>
@@ -138,17 +105,17 @@ export default function ApprovedSurveysList({ userId, isOnline, responses }: Pro
           <button
             className="btn btn-outline btn-sm"
             onClick={() => setPage((p) => p - 1)}
-            disabled={page <= 1 || loading}
+            disabled={page <= 1 || isFetching}
           >
             ‹ Previous
           </button>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {loading ? <span className="spinner spinner-sm" /> : `Page ${page} of ${totalPages}`}
+            {isFetching ? <span className="spinner spinner-sm" /> : `Page ${page} of ${totalPages}`}
           </span>
           <button
             className="btn btn-outline btn-sm"
             onClick={() => setPage((p) => p + 1)}
-            disabled={page >= totalPages || loading}
+            disabled={page >= totalPages || isFetching}
           >
             Next ›
           </button>

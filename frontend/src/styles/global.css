@@ -224,6 +224,32 @@ body {
   padding: 12px;
 }
 
+.page-skeleton { display: grid; gap: 14px; padding: 8px 0; }
+.skeleton-list { display: grid; gap: 10px; }
+.skeleton-card {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.skeleton-circle, .skeleton-line {
+  background: linear-gradient(90deg, #e8edf2 25%, #f4f6f8 50%, #e8edf2 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.skeleton-circle { width: 38px; height: 38px; flex: 0 0 auto; border-radius: 50%; }
+.skeleton-lines { display: grid; flex: 1; gap: 9px; }
+.skeleton-line { height: 10px; border-radius: 999px; }
+.skeleton-line-wide { width: 70%; }
+.skeleton-line-short { width: 42%; }
+@keyframes skeleton-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-circle, .skeleton-line { animation: none; }
+}
+
 /* Bottom navigation bar */
 .bottom-nav {
   height: 60px;

@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { api } from '../lib/api';
 import { clearApprovedSurveysCache } from '../components/ApprovedSurveysList';
+import { queryClient } from '../lib/queryCache';
+import { queryPersister } from '../lib/queryPersister';
 import type { User, AuthState } from '../types';
 
 interface AuthContextValue extends AuthState {
@@ -44,6 +46,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     clearApprovedSurveysCache();
+    queryClient.clear();
+    void Promise.resolve(queryPersister.removeClient()).catch((error: unknown) => {
+      console.error('Unable to remove the persisted query cache during sign-out.', error);
+    });
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);

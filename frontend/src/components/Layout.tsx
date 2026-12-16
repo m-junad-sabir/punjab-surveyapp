@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation, useMatch } from 'react-router-dom';
+import { Suspense } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSurvey } from '../context/SurveyContext';
 import NavDrawer from './NavDrawer';
+import PageSkeleton from './PageSkeleton';
 
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard':  'Punjab Survey',
@@ -112,7 +114,9 @@ export default function Layout() {
 
       {/* Page content — no visible scrollbar */}
       <div className="page-scroll">
-        <Outlet />
+        <Suspense fallback={<PageSkeleton />}>
+          <Outlet />
+        </Suspense>
       </div>
 
       {/* Android bottom nav */}

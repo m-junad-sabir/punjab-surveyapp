@@ -1,50 +1,42 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useSurvey } from '../context/SurveyContext';
-import type { IndustrialUnit } from '../types';
+import { useAuth } from '../context/AuthContext';
+import { queryKeys } from '../lib/queryCache';
+import { ListSkeleton } from '../components/PageSkeleton';
 
 export default function SupervisorPage() {
   const { isOnline } = useSurvey();
-  const [units, setUnits] = useState<IndustrialUnit[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { user } = useAuth();
   const [filter, setFilter] = useState<'all' | 'pending' | 'verified'>('pending');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
-  const [pendingCount, setPendingCount] = useState(0);
   const [search, setSearch] = useState('');
-
-  const load = async (targetPage = page, targetFilter = filter, targetSearch = search) => {
-    if (!isOnline) { setLoading(false); return; }
-    setLoading(true);
-    setError('');
-    try {
-      const status = targetFilter === 'pending'
-        ? 'PENDING'
-        : targetFilter === 'verified'
-          ? 'CONFIRMED'
-          : undefined;
-      const result = await api.units.list(targetPage, 50, status, targetSearch.trim());
-      const lastPage = Math.max(result.total_pages, 1);
-      if (targetPage > lastPage) {
-        setPage(lastPage);
-        return;
-      }
-      setUnits(result.items);
-      setTotalPages(result.total_pages);
-      setPendingCount(result.pending_count);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to load industrial units.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void load(page, filter, search); }, 250);
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);
-  }, [isOnline, page, filter, search]);
+  }, [search]);
+
+  const status = filter === 'pending'
+    ? 'PENDING'
+    : filter === 'verified'
+      ? 'CONFIRMED'
+      : undefined;
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: queryKeys.units(user?.user_id ?? '', page, 50, status, debouncedSearch),
+    queryFn: () => api.units.list(page, 50, status, debouncedSearch),
+    enabled: isOnline && Boolean(user?.user_id),
+  });
+  const units = data?.items ?? [];
+  const totalPages = data?.total_pages ?? 0;
+  const pendingCount = data?.pending_count ?? 0;
+
+  useEffect(() => {
+    if (data && page > Math.max(data.total_pages, 1)) setPage(Math.max(data.total_pages, 1));
+  }, [data, page]);
 
   return (
     <div>
@@ -53,7 +45,9 @@ export default function SupervisorPage() {
           <h1>Approval Queue</h1>
           <p className="text-muted" style={{ marginTop: 4 }}>{pendingCount} unit{pendingCount !== 1 ? 's' : ''} pending review</p>
         </div>
-        <button className="btn btn-outline btn-sm" onClick={() => { void load(); }}>🔄 Refresh</button>
+        <button className="btn btn-outline btn-sm" onClick={() => void refetch()} disabled={!isOnline || isFetching}>
+          {isFetching ? 'Refreshing…' : '🔄 Refresh'}
+        </button>
       </div>
 
       {!isOnline && (
@@ -62,7 +56,7 @@ export default function SupervisorPage() {
         </div>
       )}
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error">{error instanceof Error ? error.message : 'Unable to load industrial units.'}</div>}
 
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
@@ -96,8 +90,8 @@ export default function SupervisorPage() {
         />
       </div>
 
-      {loading ? (
-        <div className="loading-center"><div className="spinner" /><span>Loading units…</span></div>
+      {isLoading && !data ? (
+        <ListSkeleton rows={5} />
       ) : units.length === 0 ? (
         <div className="empty-state">
           <div className="icon">{filter === 'pending' ? '✅' : '🏭'}</div>
@@ -137,7 +131,7 @@ export default function SupervisorPage() {
         </div>
       )}
 
-      {!loading && totalPages > 1 && (
+      {!isLoading && totalPages > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
           <button
             className="btn btn-outline btn-sm"
@@ -150,7 +144,7 @@ export default function SupervisorPage() {
           <button
             className="btn btn-outline btn-sm"
             onClick={() => setPage((current) => current + 1)}
-            disabled={page >= totalPages}
+            disabled={page >= totalPages || isFetching}
           >
             Next ›
           </button>

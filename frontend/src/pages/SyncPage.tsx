@@ -4,6 +4,8 @@ import { getPhoto, getPhotosForResponse, getResponsesForOwner, getPendingRespons
 import { getDeviceId } from '../lib/deviceId';
 import { useSurvey } from '../context/SurveyContext';
 import { useAuth } from '../context/AuthContext';
+import { queryClient, queryKeys } from '../lib/queryCache';
+import PageSkeleton from '../components/PageSkeleton';
 import type { OfflineResponse, SyncItemResult } from '../types';
 
 export default function SyncPage() {
@@ -14,22 +16,31 @@ export default function SyncPage() {
   const [results, setResults] = useState<SyncItemResult[]>([]);
   const [logs,    setLogs]    = useState<any[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [loadingLocal, setLoadingLocal] = useState(true);
   const [lastStatus, setLastStatus] = useState<string | null>(null);
   const [error,   setError]   = useState('');
 
   const load = async () => {
+    setLoadingLocal(true);
     if (!user?.user_id) {
       setAll([]);
       setPending([]);
       setLogs([]);
+      setLoadingLocal(false);
       return;
     }
-    setAll(await getResponsesForOwner(user.user_id));
-    setPending(await getPendingResponsesForOwner(user.user_id));
-    setLogs(await getSyncLogs(user.user_id));
+    try {
+      setAll(await getResponsesForOwner(user.user_id));
+      setPending(await getPendingResponsesForOwner(user.user_id));
+      setLogs(await getSyncLogs(user.user_id));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load local sync data.');
+    } finally {
+      setLoadingLocal(false);
+    }
   };
 
-  useEffect(() => { load(); }, [user?.user_id]);
+  useEffect(() => { void load(); }, [user?.user_id]);
 
   const handleSync = async () => {
     if (!isOnline)       { alert('You are offline. Connect to internet to sync.'); return; }
@@ -108,7 +119,8 @@ export default function SyncPage() {
       });
 
       await refreshResponses();
-      await refreshReturnedResponses();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.unitsPrefix(user!.user_id) });
+      await refreshReturnedResponses(true);
       await load();
     } catch (err: any) {
       setError(err?.message ?? 'Sync failed. Please try again.');
@@ -130,6 +142,8 @@ export default function SyncPage() {
     : s === 'duplicate_flagged' ? 'badge-yellow'
     : s === 'already_synced'    ? 'badge-blue'
     : 'badge-red';
+
+  if (loadingLocal) return <PageSkeleton />;
 
   return (
     <div>

@@ -4,12 +4,14 @@ import {
   UnauthorizedException,
   ConflictException,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { User } from '../../dal/entities/user.entity';
+import { performance } from 'perf_hooks';
 
 export interface RegisterDto {
   username: string;
@@ -34,6 +36,9 @@ export interface ChangePasswordDto {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private firstSuccessfulLogin = true;
+
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
@@ -115,10 +120,12 @@ export class AuthService {
 
   // ── Login ───────────────────────────────────────────────────────────────────
   async login(dto: LoginDto): Promise<{ access_token: string; user: object }> {
+    const lookupStartedAt = performance.now();
     const user = await this.userRepo.findOne({
       where: { username: dto.username },
       relations: ['role'],
     });
+    const userLookupMs = performance.now() - lookupStartedAt;
 
     if (!user || !user.is_active) {
       throw new UnauthorizedException('Invalid credentials or inactive account');
@@ -128,12 +135,19 @@ export class AuthService {
     if (!passwordMatch) throw new UnauthorizedException('Invalid credentials');
 
     // Load permissions by role code
+    const permissionsStartedAt = performance.now();
     const rows: Array<{ code: string }> = await this.dataSource.query(
       `SELECT p.code
          FROM permissions p
          JOIN role_permissions rp ON rp.permission_id = p.id
         WHERE rp.role_id = $1`,
       [user.role_id],
+    );
+    const permissionsQueryMs = performance.now() - permissionsStartedAt;
+    const loginWarmth = this.firstSuccessfulLogin ? 'first-after-startup' : 'warm';
+    this.firstSuccessfulLogin = false;
+    this.logger.log(
+      `${loginWarmth} login database query timings: user lookup=${userLookupMs.toFixed(1)} ms, permissions=${permissionsQueryMs.toFixed(1)} ms.`,
     );
     const permissions = rows.map((r) => r.code);
 
@@ -157,6 +171,7 @@ export class AuthService {
         full_name: user.full_name,
         role_name: user.role?.name ?? '',
         permissions,
+        districts: [],
         must_change_password: user.must_change_password,
       },
     };

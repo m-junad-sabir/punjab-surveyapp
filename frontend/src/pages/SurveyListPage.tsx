@@ -1,30 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteResponse, getResponsesForOwner, getUnassignedResponses, saveResponse } from '../lib/db';
 import { useSurvey } from '../context/SurveyContext';
 import { useAuth } from '../context/AuthContext';
 import { getSurveyUnitName } from '../lib/surveyResponse';
+import { ListSkeleton } from '../components/PageSkeleton';
 import type { OfflineResponse } from '../types';
 
 export default function SurveyListPage() {
   const [responses,     setResponses]     = useState<OfflineResponse[]>([]);
   const [filter,        setFilter]        = useState('all');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [refreshingReturned, setRefreshingReturned] = useState(false);
   const { user, hasPermission } = useAuth();
-  const { refreshResponses, responses: refreshedResponses, returnedError } = useSurvey();
+  const {
+    refreshResponses,
+    refreshReturnedResponses,
+    responses: refreshedResponses,
+    returnedError,
+    isOnline,
+  } = useSurvey();
 
-  const load = async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
     if (!user?.user_id) {
       setResponses([]);
+      setLoading(false);
       return;
     }
-    const own = await getResponsesForOwner(user.user_id);
-    const unassigned = hasPermission('USER_CREATE') ? await getUnassignedResponses() : [];
-    const all = [...own, ...unassigned];
-    setResponses(all.sort((a, b) => b.created_at.localeCompare(a.created_at)));
-  };
+    try {
+      const own = await getResponsesForOwner(user.user_id);
+      const unassigned = hasPermission('USER_CREATE') ? await getUnassignedResponses() : [];
+      const all = [...own, ...unassigned];
+      setResponses(all.sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load saved surveys.');
+    } finally {
+      setLoading(false);
+    }
+  }, [hasPermission, user?.user_id]);
 
-  useEffect(() => { load(); }, [user?.user_id, hasPermission, refreshedResponses]);
+  useEffect(() => { void load(); }, [load, refreshedResponses]);
 
   const claim = async (response: OfflineResponse) => {
     if (!user?.user_id || !window.confirm('Claim this unassigned survey for your account?')) return;
@@ -38,6 +57,16 @@ export default function SurveyListPage() {
     setConfirmDelete(null);
     await refreshResponses();
     await load();
+  };
+
+  const refreshReturned = async () => {
+    setRefreshingReturned(true);
+    try {
+      await refreshReturnedResponses(true);
+      await load();
+    } finally {
+      setRefreshingReturned(false);
+    }
   };
 
   const filtered = filter === 'all'
@@ -54,12 +83,19 @@ export default function SurveyListPage() {
 
   const countFor = (s: string) => responses.filter((r) => r.sync_status === s).length;
 
+  if (loading) return <ListSkeleton rows={4} />;
+
   return (
     <div>
       {/* Header */}
       <div className="flex items-center justify-between" style={{ marginBottom: 20 }}>
         <h1>My Surveys</h1>
-        <Link to="/surveys/new" className="btn btn-primary">➕ New Survey</Link>
+        <div className="flex items-center gap-8">
+          <button className="btn btn-outline btn-sm" onClick={() => void refreshReturned()} disabled={!isOnline || refreshingReturned}>
+            {refreshingReturned ? 'Refreshing…' : 'Refresh'}
+          </button>
+          <Link to="/surveys/new" className="btn btn-primary">➕ New Survey</Link>
+        </div>
       </div>
 
       {returnedError && (
@@ -67,6 +103,7 @@ export default function SurveyListPage() {
           Unable to refresh returned surveys: {returnedError}
         </div>
       )}
+      {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
 
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>

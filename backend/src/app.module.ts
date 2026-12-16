@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
+import { DataSource } from 'typeorm';
+import { performance } from 'perf_hooks';
 
 // ─── Database config ──────────────────────────────────────────────────────────
 import { getDatabaseConfig } from './database/database.config';
@@ -33,9 +36,26 @@ import { AttachmentController, SyncController } from './controllers/sync.control
 import { IndustrialUnitController } from './controllers/industrial-unit.controller';
 import { SurveyResponseController } from './controllers/survey-response.controller';
 
+const databaseLogger = new Logger('Database');
+
 @Module({
   imports: [
-    TypeOrmModule.forRoot(getDatabaseConfig()),
+    TypeOrmModule.forRootAsync({
+      useFactory: getDatabaseConfig,
+      dataSourceFactory: async (options) => {
+        if (!options) throw new Error('Database options are required.');
+        const startedAt = performance.now();
+        const dataSource = new DataSource(options);
+        try {
+          await dataSource.initialize();
+          databaseLogger.log(`DataSource initialization completed in ${(performance.now() - startedAt).toFixed(1)} ms.`);
+          return dataSource;
+        } catch (error) {
+          databaseLogger.error(`DataSource initialization failed after ${(performance.now() - startedAt).toFixed(1)} ms.`);
+          throw error;
+        }
+      },
+    }),
 
     TypeOrmModule.forFeature([
       User,

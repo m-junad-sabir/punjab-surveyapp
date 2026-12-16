@@ -2,6 +2,26 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-16 — Workplan 4 Phase 7: performance and caching
+
+### Added
+
+- Added HTTP compression and SHA-256 ETags for the active survey form. Authenticated form requests now use private revalidation and return `304 Not Modified` when unchanged.
+- Added data-source initialization and login-query timings, login `Server-Timing` headers, and a production warning when `DATABASE_URL` appears to use a direct Neon endpoint.
+- Lazy-loaded every page with skeleton fallbacks. Survey, approved, returned, supervisor-unit, and unit-detail data now use a persisted TanStack Query cache; account-specific keys are user-scoped and logout clears the cache.
+- Added idle prefetching for the form (including its reference data), the first approved-surveys page, and returned surveys. Added explicit refresh controls for returned surveys and unit details.
+- Restricted service-worker API caching to GET requests for the active form and reference paths, using `VITE_API_BASE_URL`; auth and mutation requests are excluded.
+
+### Changed
+
+- Login now includes a `districts` array. It is empty until district assignments are introduced in Phase 8.
+
+### Validation
+
+- Frontend and backend TypeScript checks and production builds passed. Backend Jest passed (18 suites, 213 tests); the focused ETag and controller tests passed (4 tests).
+- Frontend tests passed 76 of 77. The only failure is the existing login-branding assertion that conflicts with the rendered logos.
+- No live Neon or Render measurements were taken, and `DATABASE_URL` was not inspected. The first-after-startup login timing is not a verified Render cold-start measurement; pooled-endpoint use remains unverified.
+
 ## 2026-12-16 — Workplan 4 Phase 6: session and content safety
 
 ### Added

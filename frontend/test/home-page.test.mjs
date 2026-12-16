@@ -3,6 +3,7 @@ import { after, test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createServer } from 'vite';
 
 const responses = [{
@@ -45,7 +46,12 @@ const { default: DashboardPage } = await server.ssrLoadModule('/src/pages/Dashbo
 
 test('Home shows Saved count without listing local drafts', () => {
   const router = createMemoryRouter([{ path: '/', element: React.createElement(DashboardPage) }]);
-  const html = renderToStaticMarkup(React.createElement(RouterProvider, { router }));
+  const tree = React.createElement(
+    QueryClientProvider,
+    { client: new QueryClient() },
+    React.createElement(RouterProvider, { router }),
+  );
+  const html = renderToStaticMarkup(tree);
 
   assert.match(html, /My Approved Surveys/);
   assert.match(html, /Saved<\/div>/);

@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var AuthService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthService = void 0;
 const common_1 = require("@nestjs/common");
@@ -19,11 +20,14 @@ const typeorm_2 = require("typeorm");
 const jwt_1 = require("@nestjs/jwt");
 const bcrypt = require("bcrypt");
 const user_entity_1 = require("../../dal/entities/user.entity");
-let AuthService = class AuthService {
+const perf_hooks_1 = require("perf_hooks");
+let AuthService = AuthService_1 = class AuthService {
     constructor(userRepo, dataSource, jwtService) {
         this.userRepo = userRepo;
         this.dataSource = dataSource;
         this.jwtService = jwtService;
+        this.logger = new common_1.Logger(AuthService_1.name);
+        this.firstSuccessfulLogin = true;
     }
     async register(dto) {
         const conditions = [{ username: dto.username }];
@@ -78,20 +82,27 @@ let AuthService = class AuthService {
         return { message: 'Password changed. Sign in again with your new password.' };
     }
     async login(dto) {
+        const lookupStartedAt = perf_hooks_1.performance.now();
         const user = await this.userRepo.findOne({
             where: { username: dto.username },
             relations: ['role'],
         });
+        const userLookupMs = perf_hooks_1.performance.now() - lookupStartedAt;
         if (!user || !user.is_active) {
             throw new common_1.UnauthorizedException('Invalid credentials or inactive account');
         }
         const passwordMatch = await bcrypt.compare(dto.password, user.password_hash);
         if (!passwordMatch)
             throw new common_1.UnauthorizedException('Invalid credentials');
+        const permissionsStartedAt = perf_hooks_1.performance.now();
         const rows = await this.dataSource.query(`SELECT p.code
          FROM permissions p
          JOIN role_permissions rp ON rp.permission_id = p.id
         WHERE rp.role_id = $1`, [user.role_id]);
+        const permissionsQueryMs = perf_hooks_1.performance.now() - permissionsStartedAt;
+        const loginWarmth = this.firstSuccessfulLogin ? 'first-after-startup' : 'warm';
+        this.firstSuccessfulLogin = false;
+        this.logger.log(`${loginWarmth} login database query timings: user lookup=${userLookupMs.toFixed(1)} ms, permissions=${permissionsQueryMs.toFixed(1)} ms.`);
         const permissions = rows.map((r) => r.code);
         const payload = {
             sub: user.id,
@@ -112,6 +123,7 @@ let AuthService = class AuthService {
                 full_name: user.full_name,
                 role_name: user.role?.name ?? '',
                 permissions,
+                districts: [],
                 must_change_password: user.must_change_password,
             },
         };
@@ -148,7 +160,7 @@ let AuthService = class AuthService {
     }
 };
 exports.AuthService = AuthService;
-exports.AuthService = AuthService = __decorate([
+exports.AuthService = AuthService = AuthService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
     __param(1, (0, typeorm_1.InjectDataSource)()),

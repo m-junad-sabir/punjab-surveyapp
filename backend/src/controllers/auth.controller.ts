@@ -7,8 +7,11 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { performance } from 'perf_hooks';
 import {
   AuthService,
   RegisterDto,
@@ -50,12 +53,21 @@ export class AuthController {
    */
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  async login(@Body() body: LoginBody) {
+  async login(
+    @Body() body: LoginBody,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const startedAt = performance.now();
     const dto: LoginDto = {
       username: body.username,
       password: body.password,
     };
-    return this.authService.login(dto);
+    const result = await this.authService.login(dto);
+    response.setHeader(
+      'Server-Timing',
+      `auth;dur=${(performance.now() - startedAt).toFixed(1)}`,
+    );
+    return result;
   }
 
   @Post('change-password')

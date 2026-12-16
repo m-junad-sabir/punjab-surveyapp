@@ -1,3 +1,4 @@
+import type { Response } from 'express';
 import { AuthService, ChangePasswordDto } from '../bll/services/auth.service';
 interface RegisterBody {
     username: string;
@@ -14,7 +15,7 @@ interface LoginBody {
 export declare class AuthController {
     private readonly authService;
     constructor(authService: AuthService);
-    login(body: LoginBody): Promise<{
+    login(body: LoginBody, response: Response): Promise<{
         access_token: string;
         user: object;
     }>;
