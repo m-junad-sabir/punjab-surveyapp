@@ -11,6 +11,7 @@ export default function UnitDetailPage() {
   const [actioning,  setActioning]  = useState(false);
   const [error,      setError]      = useState('');
   const [remarks,    setRemarks]    = useState('');
+  const [sectionCode, setSectionCode] = useState('');
   const [showRemarks, setShowRemarks] = useState<'approve' | 'reject' | null>(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [photos, setPhotos] = useState<Array<any>>([]);
@@ -57,11 +58,15 @@ export default function UnitDetailPage() {
         await api.units.approve(id, { remarks: remarks || undefined });
         setSuccessMsg('✅ Unit confirmed and marked as Active.');
       } else {
-        await api.units.reject(id, { remarks: remarks || undefined });
-        setSuccessMsg('❌ Unit has been rejected.');
+        await api.units.reject(id, {
+          remarks: remarks.trim(),
+          section_code: sectionCode || undefined,
+        });
+        setSuccessMsg('❌ Survey returned to the surveyor with your reason.');
       }
       setShowRemarks(null);
       setRemarks('');
+      setSectionCode('');
       setUnit(await api.units.get(id));
     } catch (e: any) {
       setError(e.message || 'Action failed.');
@@ -166,33 +171,90 @@ export default function UnitDetailPage() {
                   ❌ Reject Unit
                 </button>
               </div>
-            ) : (
+            ) : showRemarks === 'approve' ? (
               <div>
                 <div className="form-group">
-                  <label className="form-label">
-                    {showRemarks === 'approve' ? '✅ Confirmation Remarks' : '❌ Rejection Reason'} (optional)
-                  </label>
+                  <label className="form-label">✅ Confirmation Remarks (optional)</label>
                   <textarea className="form-textarea" value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
-                    placeholder={showRemarks === 'approve' ? 'Add notes…' : 'Reason for rejection…'} />
+                    placeholder="Add notes…" />
                 </div>
                 <div style={{ display: 'flex', gap: 10 }}>
                   <button className="btn btn-ghost"
-                    onClick={() => { setShowRemarks(null); setRemarks(''); }}>
+                    onClick={() => { setShowRemarks(null); setRemarks(''); setSectionCode(''); }}>
                     Cancel
                   </button>
                   <button
-                    className={`btn ${showRemarks === 'approve' ? 'btn-success' : 'btn-danger'} btn-lg`}
+                    className="btn btn-success btn-lg"
                     style={{ flex: 1 }}
-                    onClick={() => doAction(showRemarks)}
+                    onClick={() => doAction('approve')}
                     disabled={actioning}>
                     {actioning
                       ? <><span className="spinner spinner-sm" /> Processing…</>
-                      : showRemarks === 'approve' ? 'Confirm Approve' : 'Confirm Reject'}
+                      : 'Confirm Approve'}
                   </button>
                 </div>
               </div>
-            )}
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {showRemarks === 'reject' && (
+        <div className="modal-overlay">
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="reject-survey-title">
+            <div className="modal-header">
+              <h3 id="reject-survey-title">Return survey for revision</h3>
+            </div>
+            <div className="modal-body">
+              <p className="text-muted" style={{ marginBottom: 12 }}>
+                Give the surveyor a clear reason. At least 10 non-whitespace characters are required.
+              </p>
+              <label className="form-label" htmlFor="rejection-reason">Rejection reason</label>
+              <textarea
+                id="rejection-reason"
+                className="form-textarea"
+                value={remarks}
+                onChange={(event) => setRemarks(event.target.value)}
+                placeholder="Explain what needs to be corrected…"
+                minLength={10}
+                maxLength={2000}
+                required
+              />
+              <div className="text-small text-muted" style={{ marginTop: 4 }}>
+                {remarks.trim().length}/10 characters minimum
+              </div>
+              <label className="form-label" htmlFor="rejection-section" style={{ marginTop: 12 }}>
+                Section with issue (optional)
+              </label>
+              <select
+                id="rejection-section"
+                className="form-select"
+                value={sectionCode}
+                onChange={(event) => setSectionCode(event.target.value)}
+              >
+                <option value="">No specific section</option>
+                {'ABCDEFGHIJKL'.split('').map((code) => (
+                  <option key={code} value={code}>Section {code}</option>
+                ))}
+              </select>
+            </div>
+            <div className="modal-actions">
+              <button
+                className="btn btn-ghost"
+                onClick={() => { setShowRemarks(null); setRemarks(''); setSectionCode(''); }}
+                disabled={actioning}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-danger"
+                onClick={() => doAction('reject')}
+                disabled={actioning || remarks.trim().length < 10}
+              >
+                {actioning ? 'Returning…' : 'Return survey'}
+              </button>
+            </div>
           </div>
         </div>
       )}

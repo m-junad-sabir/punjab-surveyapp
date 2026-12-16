@@ -8,6 +8,16 @@ export declare class SurveyResponse {
     gps_lng: number;
     gps_accuracy_m: number;
     status: string;
+    revision: number;
+    rejection_reason: string | null;
+    rejected_by: string | null;
+    rejected_at: Date | null;
+    assigned_supervisor_id: string | null;
+    rejection_section_code: string | null;
+    answers_snapshot: Array<{
+        question_id: number;
+        answer_value: unknown;
+    }> | null;
     sync_status: string;
     started_at: Date;
     completed_at: Date;

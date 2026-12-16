@@ -1,4 +1,12 @@
-import type { ApprovedSurveyPage, IndustrialUnit, IndustrialUnitPage, SurveyForm, User } from '../types';
+import type {
+  ApprovedSurveyPage,
+  IndustrialUnit,
+  IndustrialUnitPage,
+  ReturnedResponsePayload,
+  ReturnedSurveyItem,
+  SurveyForm,
+  User,
+} from '../types';
 
 /**
  * API client — uses the configured API URL or Vite's local /api proxy.
@@ -105,6 +113,9 @@ export const api = {
     push: (payload: { device_id: string; responses: any[] }) =>
       request<any>('POST', '/sync', payload),
 
+    getReturnedResponse: (responseId: string) =>
+      request<ReturnedResponsePayload>('GET', `/sync/${encodeURIComponent(responseId)}`),
+
     uploadPhoto: async (photo: {
       photo_id: string;
       response_id: string;
@@ -172,6 +183,7 @@ export const api = {
     /** GET /surveys/mine?status=CONFIRMED — signed-in user's approved surveys, 10 per page */
     mineApproved: (page: number) =>
       request<ApprovedSurveyPage>('GET', `/surveys/mine?status=CONFIRMED&page=${page}`),
+    returned: () => request<ReturnedSurveyItem[]>('GET', '/surveys/returned'),
   },
 
   // ── Industrial Units ─────────────────────────────────────────
@@ -191,7 +203,7 @@ export const api = {
       request<any>('POST', `/industrial-units/${id}/approve`, body),
 
     /** POST /industrial-units/:id/reject — requires SURVEY_CONFIRM */
-    reject: (id: string, body: { response_id?: string; remarks?: string }) =>
+    reject: (id: string, body: { response_id?: string; remarks: string; section_code?: string }) =>
       request<any>('POST', `/industrial-units/${id}/reject`, body),
   },
 };

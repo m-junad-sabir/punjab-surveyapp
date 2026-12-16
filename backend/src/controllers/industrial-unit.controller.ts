@@ -6,7 +6,11 @@ import {
   Param,
   Query,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
+import { Transform } from 'class-transformer';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import {
   IndustrialUnitService,
   ApproveRejectDto,
@@ -15,6 +19,22 @@ import type { IndustrialUnitListUser } from '../bll/services/industrial-unit.ser
 import { RbacGuard } from '../common/guards/rbac.guard';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { CurrentUser } from '../common/decorators/user.decorator';
+
+class RejectUnitDto {
+  @IsOptional()
+  @IsUUID()
+  response_id?: string;
+
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @MinLength(10)
+  @MaxLength(2000)
+  remarks: string;
+
+  @IsOptional()
+  @IsIn(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'])
+  section_code?: string;
+}
 
 @Controller('industrial-units')
 @UseGuards(RbacGuard)
@@ -67,9 +87,14 @@ export class IndustrialUnitController {
    */
   @Post(':id/reject')
   @RequirePermissions('SURVEY_CONFIRM')
+  @UsePipes(new ValidationPipe({
+    whitelist: true,
+    transform: true,
+    forbidNonWhitelisted: true,
+  }))
   async reject(
     @Param('id') id: string,
-    @Body() body: ApproveRejectDto,
+    @Body() body: RejectUnitDto,
     @CurrentUser() user: any,
   ) {
     return this.unitService.rejectUnit(id, user.user_id, body);

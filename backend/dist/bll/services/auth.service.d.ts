@@ -15,6 +15,10 @@ export interface LoginDto {
     username: string;
     password: string;
 }
+export interface ChangePasswordDto {
+    current_password: string;
+    new_password: string;
+}
 export declare class AuthService {
     private readonly userRepo;
     private readonly dataSource;
@@ -30,6 +34,9 @@ export declare class AuthService {
         code: string;
         name: string;
     }>>;
+    changePassword(userId: string, dto: ChangePasswordDto): Promise<{
+        message: string;
+    }>;
     login(dto: LoginDto): Promise<{
         access_token: string;
         user: object;

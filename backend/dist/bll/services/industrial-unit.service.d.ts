@@ -3,18 +3,32 @@ import { IndustrialUnit } from '../../dal/entities/industrial-unit.entity';
 export interface ApproveRejectDto {
     response_id?: string;
     remarks?: string;
+    section_code?: string;
+}
+export interface IndustrialUnitListUser {
+    user_id: string;
+    permissions?: string[];
+}
+export interface IndustrialUnitPage {
+    items: IndustrialUnit[];
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+    pending_count: number;
 }
 export declare class IndustrialUnitService {
     private readonly unitRepo;
     private readonly dataSource;
     constructor(unitRepo: Repository<IndustrialUnit>, dataSource: DataSource);
-    findAll(): Promise<IndustrialUnit[]>;
-    findOne(unitId: string): Promise<IndustrialUnit>;
+    findAll(user: IndustrialUnitListUser, rawPage?: string, rawLimit?: string, rawStatus?: string): Promise<IndustrialUnitPage>;
+    private parsePositiveInteger;
+    findOne(unitId: string, user?: IndustrialUnitListUser): Promise<IndustrialUnit>;
+    private canViewAllUnits;
     approveUnit(unitId: string, supervisorId: string, dto?: ApproveRejectDto): Promise<{
         message: string;
     }>;
     rejectUnit(unitId: string, supervisorId: string, dto?: ApproveRejectDto): Promise<{
         message: string;
     }>;
-    private setResponseDecision;
 }

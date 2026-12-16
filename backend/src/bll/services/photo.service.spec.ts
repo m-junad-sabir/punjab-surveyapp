@@ -76,7 +76,9 @@ describe('Section L photo accuracy policy', () => {
   });
 
   it.each(photoTypes)('attaches the owner-uploaded %s with its 250 m metadata', async (type) => {
-    query.mockResolvedValueOnce([{ question_code: type }]).mockResolvedValueOnce([{
+    query.mockResolvedValueOnce([{ question_code: type }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
       ...metadata, photo_type: type, uploaded_by: 'owner', storage_key: 'photo.jpg',
       mime_type: 'image/jpeg', size_bytes: 4, sha256: 'abc',
       latitude: 31.5, longitude: 74.3, accuracy_m: 250,
@@ -85,7 +87,7 @@ describe('Section L photo accuracy policy', () => {
       { query } as unknown as EntityManager, 1, responseId, 'owner',
       new Map([[type, { photo_id: photoId }]]),
     );
-    expect(query.mock.calls[1][1]).toEqual([photoId, responseId, 'owner', type]);
+    expect(query.mock.calls[2][1]).toEqual([photoId, responseId, 'owner', type]);
     const insert = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO survey_attachments'));
     expect(insert?.[1][10]).toBe(250);
   });

@@ -1,4 +1,4 @@
-import { AuthService } from '../bll/services/auth.service';
+import { AuthService, ChangePasswordDto } from '../bll/services/auth.service';
 interface RegisterBody {
     username: string;
     full_name: string;
@@ -17,6 +17,11 @@ export declare class AuthController {
     login(body: LoginBody): Promise<{
         access_token: string;
         user: object;
+    }>;
+    changePassword(user: {
+        user_id: string;
+    }, body: ChangePasswordDto): Promise<{
+        message: string;
     }>;
     register(body: RegisterBody): Promise<{
         message: string;

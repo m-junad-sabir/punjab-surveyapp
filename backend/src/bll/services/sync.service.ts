@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, EntityManager } from 'typeorm';
 import { SurveyResponse } from '../../dal/entities/survey-response.entity';
 import { DuplicateFlag }  from '../../dal/entities/duplicate-flag.entity';
 import { PhotoService } from './photo.service';
@@ -73,12 +73,46 @@ export interface SyncItemResult {
   status:       'synced' | 'duplicate_flagged' | 'already_synced' | 'failed';
   is_duplicate: boolean;
   message:      string;
+  revision?:    number;
 }
 
 function finiteNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value);
   return null;
+}
+
+async function clearNormalizedResponseAnswers(manager: EntityManager, responseId: string): Promise<void> {
+  const preservedTables = [
+    'unit_approval_log',
+    'response_edit_log',
+    'survey_attachments',
+    'survey_photo_uploads',
+  ];
+  const tables: Array<{ schema_name: string; table_name: string; column_name: string }> = await manager.query(
+    `SELECT table_ns.nspname AS schema_name, child.relname AS table_name, child_column.attname AS column_name
+       FROM pg_constraint fk
+       JOIN pg_class child ON child.oid = fk.conrelid
+       JOIN pg_namespace table_ns ON table_ns.oid = child.relnamespace
+       JOIN LATERAL unnest(fk.conkey) AS key_column(attnum) ON true
+       JOIN pg_attribute child_column
+         ON child_column.attrelid = child.oid AND child_column.attnum = key_column.attnum
+      WHERE fk.contype = 'f'
+        AND fk.confrelid = to_regclass('survey_responses')
+        AND child_column.attname = 'response_id'
+        AND child.relname <> ALL($1::text[])`,
+    [preservedTables],
+  );
+
+  for (const table of tables) {
+    const schema = table.schema_name.replace(/"/g, '""');
+    const name = table.table_name.replace(/"/g, '""');
+    const column = table.column_name.replace(/"/g, '""');
+    await manager.query(
+      `DELETE FROM "${schema}"."${name}" WHERE "${column}" = $1`,
+      [responseId],
+    );
+  }
 }
 
 function unstructuredAnswerError(code: string, type: string, value: unknown): string | null {
@@ -174,6 +208,64 @@ export class SyncService {
     private readonly photoService: PhotoService,
   ) {}
 
+  async getReturnedResponse(responseId: string, surveyorId: string) {
+    const rows: Array<{
+      response_id: string;
+      unit_id: string;
+      unit_name: string;
+      form_id: number;
+      device_id: string | null;
+      gps_lat: number | null;
+      gps_lng: number | null;
+      gps_accuracy_m: number | null;
+      started_at: string;
+      submitted_at: string | null;
+      revision: number;
+      rejection_reason: string;
+      rejected_by_name: string | null;
+      rejected_at: string | null;
+      rejection_section_code: string | null;
+      answers_snapshot: SyncPayload['responses'][number]['answers'] | null;
+    }> = await this.dataSource.query(
+      `SELECT sr.id AS response_id, sr.unit_id, sr.form_id, sr.device_id,
+              sr.gps_lat, sr.gps_lng, sr.gps_accuracy_m, sr.started_at,
+              sr.submitted_at, sr.revision, sr.rejection_reason,
+              u.full_name AS rejected_by_name, sr.rejected_at,
+              sr.rejection_section_code, sr.answers_snapshot
+         FROM survey_responses sr
+         JOIN industrial_units iu ON iu.id = sr.unit_id
+         LEFT JOIN users u ON u.id = sr.rejected_by
+        WHERE sr.id = $1 AND sr.surveyor_id = $2 AND sr.status = 'REJECTED'`,
+      [responseId, surveyorId],
+    );
+    const response = rows[0];
+    if (!response) throw new NotFoundException('Returned survey not found.');
+    if (!response.answers_snapshot) {
+      throw new ConflictException(
+        'This returned survey predates offline recovery data. Reopen its saved copy on the device that originally synced it.',
+      );
+    }
+
+    return {
+      response_id: response.response_id,
+      unit_id: response.unit_id,
+      unit_name: response.unit_name,
+      form_id: response.form_id,
+      device_id: response.device_id,
+      gps_lat: response.gps_lat,
+      gps_lng: response.gps_lng,
+      gps_accuracy_m: response.gps_accuracy_m,
+      started_at: response.started_at,
+      submitted_at: response.submitted_at,
+      revision: response.revision,
+      rejection_reason: response.rejection_reason,
+      rejected_by_name: response.rejected_by_name,
+      rejected_at: response.rejected_at,
+      rejection_section_code: response.rejection_section_code,
+      answers: response.answers_snapshot,
+    };
+  }
+
   async validateInputValues(responses: SyncPayload['responses']): Promise<void> {
     for (const response of responses) {
       const questionIds = [...new Set(response.answers.map((answer) => answer.question_id))];
@@ -251,8 +343,12 @@ export class SyncService {
         const result = await this.dataSource.transaction(async (trx) => {
 
           // ── Idempotency check ──────────────────────────────────────────────
-          const existing = await trx.findOne(SurveyResponse, { where: { id: resp.response_id } });
-          if (existing) {
+          const existing = await trx.findOne(SurveyResponse, {
+            where: { id: resp.response_id },
+            lock: { mode: 'pessimistic_write' },
+          });
+          const isResubmission = existing?.status === 'REJECTED' && existing.surveyor_id === user_id;
+          if (existing && !isResubmission) {
             return {
               response_id:  resp.response_id,
               status:       'already_synced' as const,
@@ -260,6 +356,10 @@ export class SyncService {
               message:      'Response was already synced.',
             };
           }
+          if (isResubmission && resp.unit_id && resp.unit_id !== existing.unit_id) {
+            throw new BadRequestException('A returned survey must remain linked to its original industrial unit.');
+          }
+          const existingUnitId = resp.unit_id ?? existing?.unit_id;
 
           const questionIds = [...new Set(resp.answers.map((answer) => answer.question_id))];
           const defaultedQuestionCodes = [
@@ -378,8 +478,9 @@ export class SyncService {
                         ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography,
                         50.0
                       )
-                  AND approval_status != 'REJECTED'`,
-              [gpsLng, gpsLat],
+                  AND approval_status != 'REJECTED'
+                  AND ($3::uuid IS NULL OR id <> $3::uuid)`,
+              [gpsLng, gpsLat, existingUnitId ?? null],
             );
 
             for (const u of nearby) {
@@ -395,7 +496,7 @@ export class SyncService {
             }
           }
 
-          const linkedUnitId = resp.unit_id ?? await createIndustrialUnit(
+          const linkedUnitId = existingUnitId ?? await createIndustrialUnit(
             trx,
             user_id,
             answers,
@@ -407,12 +508,13 @@ export class SyncService {
             },
             !questions.some((question) => question.question_code === 'A_LOCATION'),
           );
-          if (resp.unit_id) {
+          if (existingUnitId) {
             await updateExistingUnitCapitalInvestment(trx, linkedUnitId, answers);
           }
 
           // ── Save survey response ───────────────────────────────────────────
           const surveyResp = trx.create(SurveyResponse, {
+            ...(existing ?? {}),
             id:            resp.response_id,
             form_id:       resp.form_id,
             unit_id:       linkedUnitId,
@@ -423,10 +525,32 @@ export class SyncService {
             gps_accuracy_m: gpsAccuracy,
             started_at:    new Date(resp.started_at),
             submitted_at:  new Date(resp.submitted_at),
-            status:        'PENDING_CONFIRMATION',
+            status:        isResubmission ? 'SUBMITTED' : 'PENDING_CONFIRMATION',
             sync_status:   isDuplicate ? 'DUPLICATE' : 'SYNCED',
             synced_at:     new Date(),
+            revision:      isResubmission ? (existing.revision ?? 1) + 1 : 1,
+            rejection_reason: null,
+            rejected_by: null,
+            rejected_at: null,
+            rejection_section_code: null,
+            answers_snapshot: resp.answers,
+            confirmed_by: null,
+            confirmed_at: null,
           });
+          if (isResubmission) {
+            await clearNormalizedResponseAnswers(trx, resp.response_id);
+            await trx.query(
+              `UPDATE industrial_units SET approval_status = 'PENDING', updated_at = NOW()
+                WHERE id = $1`,
+              [linkedUnitId],
+            );
+            await trx.query(
+              `INSERT INTO unit_approval_log
+                 (unit_id, action, acted_by, response_id, revision, acted_at)
+               VALUES ($1, 'SUBMITTED', $2, $3, $4, NOW())`,
+              [linkedUnitId, user_id, resp.response_id, surveyResp.revision],
+            );
+          }
           await trx.save(SurveyResponse, surveyResp);
 
           await saveNormalizedSurveyAnswers(
@@ -461,9 +585,12 @@ export class SyncService {
             response_id:  resp.response_id,
             status:       (isDuplicate ? 'duplicate_flagged' : 'synced') as SyncItemResult['status'],
             is_duplicate: isDuplicate,
+            revision: surveyResp.revision,
             message: isDuplicate
               ? `Duplicate flagged — ${matchReason}. Held for supervisor review.`
-              : 'Response synced successfully.',
+              : isResubmission
+                ? `Returned survey resubmitted as revision ${surveyResp.revision}.`
+                : 'Response synced successfully.',
           };
         });
 

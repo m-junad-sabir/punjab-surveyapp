@@ -2087,11 +2087,26 @@ export default function SurveyPage() {
   const [existingResponseLoaded, setExistingResponseLoaded] = useState(!id);
   const [ownerMismatch, setOwnerMismatch] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [rejection, setRejection] = useState<{
+    reason: string;
+    reviewer: string | null;
+    at: string | null;
+    sectionCode: string | null;
+  } | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [saveError, setSaveError] = useState('');
   const [responseId] = useState(() => id || uuidv4());
   const [startedAt]  = useState(() => new Date().toISOString());
-  const metadataRef = useRef({ startedAt, createdAt: startedAt });
+  const metadataRef = useRef<{
+    startedAt: string;
+    createdAt: string;
+    unitId?: string;
+    revision?: number;
+    rejectionReason?: string | null;
+    rejectedByName?: string | null;
+    rejectedAt?: string | null;
+    rejectionSectionCode?: string | null;
+  }>({ startedAt, createdAt: startedAt });
   const answersRef = useRef(answers);
   const saverRef = useRef(new DraftSaver<OfflineResponse>(saveResponse));
   const savingRef = useRef(false);
@@ -2111,6 +2126,7 @@ export default function SurveyPage() {
     return {
       response_id: responseId,
       form_id: form.form_id,
+      unit_id: metadataRef.current.unitId,
       surveyor_id: user.user_id,
       device_id: getDeviceId(),
       gps_lat: gpsVal?.lat,
@@ -2126,8 +2142,13 @@ export default function SurveyPage() {
              utilizationBandCode(questions, currentAnswers) === null);
         })
         .map(([qid, val]) => ({ question_id: parseInt(qid), answer_value: val })),
-      sync_status: status,
+      sync_status: status === 'draft' && metadataRef.current.rejectionReason ? 'returned' : status,
       created_at: metadataRef.current.createdAt,
+      revision: metadataRef.current.revision,
+      rejection_reason: metadataRef.current.rejectionReason,
+      rejected_by_name: metadataRef.current.rejectedByName,
+      rejected_at: metadataRef.current.rejectedAt,
+      rejection_section_code: metadataRef.current.rejectionSectionCode,
     };
   }, [form, responseId, user?.user_id]);
 
@@ -2207,7 +2228,25 @@ export default function SurveyPage() {
       }
       const map: Record<number, any> = {};
       r.answers.forEach((a) => { map[a.question_id] = a.answer_value; });
-      metadataRef.current = { startedAt: r.started_at, createdAt: r.created_at };
+      metadataRef.current = {
+        ...metadataRef.current,
+        startedAt: r.started_at,
+        createdAt: r.created_at,
+        unitId: r.unit_id,
+        revision: r.revision,
+        rejectionReason: r.rejection_reason,
+        rejectedByName: r.rejected_by_name,
+        rejectedAt: r.rejected_at,
+        rejectionSectionCode: r.rejection_section_code,
+      };
+      if (r.rejection_reason) {
+        setRejection({
+          reason: r.rejection_reason,
+          reviewer: r.rejected_by_name ?? null,
+          at: r.rejected_at ?? null,
+          sectionCode: r.rejection_section_code ?? null,
+        });
+      }
       answersRef.current = map;
       setAnswers(map);
     }).catch(() => setOwnerMismatch(true)).finally(() => setExistingResponseLoaded(true));
@@ -2578,6 +2617,13 @@ export default function SurveyPage() {
             : dirty ? 'Unsaved changes' : 'No changes to save'}
         </div>
         {saveError && <div className="alert alert-error" role="alert" style={{ marginBottom: 8 }}>{saveError}</div>}
+        {rejection && (
+          <div className="alert alert-error" role="alert" style={{ marginBottom: 10 }}>
+            <strong>Returned by {rejection.reviewer || 'reviewer'}</strong>
+            {rejection.at && ` on ${new Date(rejection.at).toLocaleString()}`}
+            {`: ${rejection.reason}`}
+          </div>
+        )}
 
         {/* Partner branding row: government and NESPAK logos centered beneath the title. */}
         {/* <div aria-label="Punjab Industries and NESPAK" style={{
@@ -2651,6 +2697,11 @@ export default function SurveyPage() {
         {Object.keys(errors).length > 0 && (
           <div className="alert alert-error" style={{ marginBottom: 12 }}>
             ⚠ {Object.keys(errors).length} field{Object.keys(errors).length > 1 ? 's need' : ' needs'} attention.
+          </div>
+        )}
+        {rejection?.sectionCode === section.section_code && (
+          <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}>
+            This section was identified by the reviewer: {rejection.reason}
           </div>
         )}
         

@@ -143,23 +143,49 @@ export class PhotoService {
         throw new BadRequestException(`Required photo ${question.question_code} is missing.`);
       }
 
+      const attachments: Array<{ id: string; source_photo_id: string | null }> = await manager.query(
+        `SELECT id, source_photo_id
+           FROM survey_attachments
+          WHERE response_id = $1 AND photo_type = $2
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1`,
+        [responseId, question.question_code],
+      );
       const uploads: UploadedPhoto[] = await manager.query(
         `SELECT * FROM survey_photo_uploads
           WHERE photo_id = $1 AND response_id = $2 AND uploaded_by = $3 AND photo_type = $4`,
         [photoId, responseId, ownerId, question.question_code],
       );
       const photo = uploads[0];
-      if (!photo) throw new BadRequestException(`Photo ${question.question_code} has not been uploaded by this account.`);
+      if (!photo) {
+        if (attachments[0]) continue;
+        throw new BadRequestException(`Photo ${question.question_code} has not been uploaded by this account.`);
+      }
 
-      await manager.query(
-        `INSERT INTO survey_attachments
-           (response_id, section_code, file_type, file_name, storage_path, captured_at,
-            photo_type, mime_type, size_bytes, sha256, latitude, longitude, accuracy_m, uploaded_by)
-         VALUES ($1, 'L', 'IMAGE', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-        [responseId, `${question.question_code}.jpg`, photo.storage_key, photo.captured_at,
-          photo.photo_type, photo.mime_type, photo.size_bytes, photo.sha256.trim(),
-          photo.latitude, photo.longitude, photo.accuracy_m, ownerId],
-      );
+      if (attachments[0]) {
+        await manager.query(
+          `UPDATE survey_attachments
+              SET file_name = $1, storage_path = $2, captured_at = $3,
+                  photo_type = $4, mime_type = $5, size_bytes = $6, sha256 = $7,
+                  latitude = $8, longitude = $9, accuracy_m = $10,
+                  uploaded_by = $11, source_photo_id = $12
+            WHERE id = $13`,
+          [`${question.question_code}.jpg`, photo.storage_key, photo.captured_at,
+            photo.photo_type, photo.mime_type, photo.size_bytes, photo.sha256.trim(),
+            photo.latitude, photo.longitude, photo.accuracy_m, ownerId, photoId, attachments[0].id],
+        );
+      } else {
+        await manager.query(
+          `INSERT INTO survey_attachments
+             (response_id, section_code, file_type, file_name, storage_path, captured_at,
+              photo_type, mime_type, size_bytes, sha256, latitude, longitude, accuracy_m, uploaded_by,
+              source_photo_id)
+           VALUES ($1, 'L', 'IMAGE', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          [responseId, `${question.question_code}.jpg`, photo.storage_key, photo.captured_at,
+            photo.photo_type, photo.mime_type, photo.size_bytes, photo.sha256.trim(),
+            photo.latitude, photo.longitude, photo.accuracy_m, ownerId, photoId],
+        );
+      }
       await manager.query('DELETE FROM survey_photo_uploads WHERE photo_id = $1', [photoId]);
     }
   }

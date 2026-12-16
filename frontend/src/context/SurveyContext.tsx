@@ -13,8 +13,17 @@ import {
   revision20FormError,
   revision21FormError,
 } from '../lib/formRevision';
-import { clearSurveyForm, getSurveyForm, saveSurveyForm, getResponsesForOwner, getPendingResponsesForOwner } from '../lib/db';
-import type { SurveyForm, OfflineResponse } from '../types';
+import {
+  clearSurveyForm,
+  getSurveyForm,
+  saveSurveyForm,
+  getResponse,
+  getResponsesForOwner,
+  getPendingResponsesForOwner,
+  saveResponse,
+} from '../lib/db';
+import { getDeviceId } from '../lib/deviceId';
+import type { SurveyForm, OfflineResponse, ReturnedResponsePayload } from '../types';
 import { useAuth } from './AuthContext';
 
 /**
@@ -35,6 +44,8 @@ interface SurveyContextValue {
   responses:        OfflineResponse[];
   pendingCount:     number;
   refreshResponses: () => Promise<void>;
+  refreshReturnedResponses: () => Promise<void>;
+  returnedError:    string | null;
   isOnline:         boolean;
 }
 
@@ -47,6 +58,7 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
   const [formError,    setFormError]    = useState<string | null>(null);
   const [responses,    setResponses]    = useState<OfflineResponse[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
+  const [returnedError, setReturnedError] = useState<string | null>(null);
   const [isOnline,     setIsOnline]     = useState(navigator.onLine);
 
   // ── Online/offline tracking ──────────────────────────────────────────────
@@ -149,11 +161,96 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
     setPendingCount(pending.length);
   }, [user?.user_id]);
 
+  const refreshReturnedResponses = useCallback(async () => {
+    if (!isAuthenticated || !user?.user_id || !isOnline) return;
+    setReturnedError(null);
+    try {
+      const returned = await api.surveys.returned();
+      const returnedIds = new Set(returned.map((item) => item.response_id));
+      const localResponses = await getResponsesForOwner(user.user_id);
+      for (const local of localResponses) {
+        if (local.sync_status === 'returned' && !returnedIds.has(local.response_id)) {
+          await saveResponse({
+            ...local,
+            sync_status: 'synced',
+            rejection_reason: null,
+            rejected_by_name: null,
+            rejected_at: null,
+            rejection_section_code: null,
+          });
+        }
+      }
+
+      let firstError: string | null = null;
+      for (const item of returned) {
+        try {
+          const local = await getResponse(item.response_id);
+          if (local && local.surveyor_id !== user.user_id) continue;
+          let payload: ReturnedResponsePayload | OfflineResponse;
+          try {
+            payload = await api.sync.getReturnedResponse(item.response_id);
+          } catch (error) {
+            const isLegacyPayload = error instanceof Error &&
+              error.message.includes('predates offline recovery data');
+            if (!local || !isLegacyPayload) throw error;
+            payload = local;
+          }
+          const localResubmissionPending = local?.rejection_reason &&
+            (local.sync_status === 'pending_sync' || local.sync_status === 'failed');
+          if (localResubmissionPending) continue;
+          await saveResponse({
+            ...payload,
+            ...(local ?? {}),
+            response_id: item.response_id,
+            unit_id: item.unit_id,
+            surveyor_id: user.user_id,
+            device_id: local?.device_id || payload.device_id || getDeviceId(),
+            started_at: local?.started_at || payload.started_at,
+            submitted_at: payload.submitted_at ?? local?.submitted_at,
+            gps_lat: local?.gps_lat ?? payload.gps_lat ?? undefined,
+            gps_lng: local?.gps_lng ?? payload.gps_lng ?? undefined,
+            gps_accuracy_m: local?.gps_accuracy_m ?? payload.gps_accuracy_m ?? undefined,
+            answers: payload.answers,
+            sync_status: 'returned',
+            created_at: local?.created_at || payload.started_at,
+            revision: item.revision,
+            rejection_reason: item.rejection_reason,
+            rejected_by_name: item.rejected_by_name,
+            rejected_at: item.rejected_at,
+            rejection_section_code: item.rejection_section_code,
+          });
+        } catch (error) {
+          firstError ??= error instanceof Error ? error.message : 'Unable to download a returned survey.';
+        }
+      }
+      await refreshResponses();
+      setReturnedError(firstError);
+    } catch (error) {
+      setReturnedError(error instanceof Error ? error.message : 'Unable to load returned surveys.');
+    }
+  }, [isAuthenticated, isOnline, refreshResponses, user?.user_id]);
+
+  useEffect(() => {
+    void refreshReturnedResponses();
+  }, [refreshReturnedResponses]);
+
   useEffect(() => { refreshResponses(); }, [refreshResponses]);
 
   return (
     <SurveyContext.Provider
-      value={{ form, formLoading, formError, fetchForm, clearCachedForm, responses, pendingCount, refreshResponses, isOnline }}
+      value={{
+        form,
+        formLoading,
+        formError,
+        fetchForm,
+        clearCachedForm,
+        responses,
+        pendingCount,
+        refreshResponses,
+        refreshReturnedResponses,
+        returnedError,
+        isOnline,
+      }}
     >
       {children}
     </SurveyContext.Provider>

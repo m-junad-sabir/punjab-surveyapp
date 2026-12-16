@@ -41,17 +41,53 @@ describe('SurveyResponseService.listApprovedForSurveyor', () => {
   });
 });
 
-describe('IndustrialUnitService decisions update awaiting responses', () => {
-  it('marks the unit responses awaiting review when no response_id is given', async () => {
-    const query = jest.fn().mockResolvedValue([]);
-    const unitRepo = { findOne: jest.fn().mockResolvedValue({ id: 'u1', name: 'Unit' }), update: jest.fn() };
-    const service = new IndustrialUnitService(unitRepo as any, { query } as unknown as DataSource);
+describe('SurveyResponseService.listReturnedForSurveyor', () => {
+  it('returns only the caller’s rejected responses with reviewer and section details', async () => {
+    const query = jest.fn().mockResolvedValue([{ response_id: 'r1', rejection_reason: 'Complete section D.' }]);
+    const service = new SurveyResponseService({ query } as unknown as DataSource);
+
+    const result = await service.listReturnedForSurveyor('surveyor-1');
+
+    expect(result).toEqual([{ response_id: 'r1', rejection_reason: 'Complete section D.' }]);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("sr.status = 'REJECTED'"),
+      ['surveyor-1'],
+    );
+    expect(query.mock.calls[0][0]).toContain('u.full_name AS rejected_by_name');
+    expect(query.mock.calls[0][0]).toContain('sr.rejection_section_code');
+  });
+});
+
+describe('IndustrialUnitService decisions', () => {
+  it('approves pending responses and records their revision in the review log', async () => {
+    const manager = {
+      query: jest.fn(async (sql: string) => {
+        if (sql.includes('SELECT id, name, approval_status FROM industrial_units')) {
+          return [{ id: 'u1', name: 'Unit', approval_status: 'PENDING' }];
+        }
+        if (sql.includes('SELECT id, revision FROM survey_responses')) {
+          return [{ id: 'r1', revision: 1 }];
+        }
+        return [];
+      }),
+    };
+    const dataSource = {
+      transaction: jest.fn((operation: (transactionManager: typeof manager) => Promise<unknown>) =>
+        operation(manager),
+      ),
+    };
+    const service = new IndustrialUnitService({} as any, dataSource as unknown as DataSource);
 
     await service.approveUnit('u1', 'sup-1');
 
-    const update = query.mock.calls.find(([sql]) => sql.includes('UPDATE survey_responses'));
-    expect(update?.[0]).toContain("status = 'PENDING_CONFIRMATION'");
-    expect(update?.[1]).toEqual(['CONFIRMED', 'sup-1', 'u1']);
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining("SET status = 'CONFIRMED'"),
+      ['sup-1', 'r1'],
+    );
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining("'CONFIRMED', $2, $3, $4, $5"),
+      ['u1', 'sup-1', 'r1', null, 1],
+    );
   });
 });
 

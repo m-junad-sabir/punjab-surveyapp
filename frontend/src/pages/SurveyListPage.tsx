@@ -11,7 +11,7 @@ export default function SurveyListPage() {
   const [filter,        setFilter]        = useState('all');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const { user, hasPermission } = useAuth();
-  const { refreshResponses } = useSurvey();
+  const { refreshResponses, responses: refreshedResponses, returnedError } = useSurvey();
 
   const load = async () => {
     if (!user?.user_id) {
@@ -24,7 +24,7 @@ export default function SurveyListPage() {
     setResponses(all.sort((a, b) => b.created_at.localeCompare(a.created_at)));
   };
 
-  useEffect(() => { load(); }, [user?.user_id, hasPermission]);
+  useEffect(() => { load(); }, [user?.user_id, hasPermission, refreshedResponses]);
 
   const claim = async (response: OfflineResponse) => {
     if (!user?.user_id || !window.confirm('Claim this unassigned survey for your account?')) return;
@@ -49,6 +49,7 @@ export default function SurveyListPage() {
     pending_sync: 'badge-yellow',
     synced:       'badge-green',
     failed:       'badge-red',
+    returned:     'badge-red',
   };
 
   const countFor = (s: string) => responses.filter((r) => r.sync_status === s).length;
@@ -61,14 +62,26 @@ export default function SurveyListPage() {
         <Link to="/surveys/new" className="btn btn-primary">➕ New Survey</Link>
       </div>
 
+      {returnedError && (
+        <div className="alert alert-error" role="alert" style={{ marginBottom: 16 }}>
+          Unable to refresh returned surveys: {returnedError}
+        </div>
+      )}
+
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-        {(['all', 'draft', 'pending_sync', 'synced', 'failed'] as const).map((s) => (
+        {(['all', 'draft', 'pending_sync', 'synced', 'failed', 'returned'] as const).map((s) => (
           <button key={s}
             className={`btn btn-sm ${filter === s ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setFilter(s)}>
-            {s === 'all' ? 'All' : s === 'draft' ? 'Save' : s.replace('_', ' ')}
-            {s !== 'all' && <span style={{ marginLeft: 4, opacity: 0.7 }}>({countFor(s)})</span>}
+            {s === 'all' ? 'All' : s === 'draft' ? 'Save' : s === 'returned' ? 'Returned' : s.replace('_', ' ')}
+            {s !== 'all' && (
+              <span style={s === 'returned'
+                ? { marginLeft: 5, padding: '1px 6px', borderRadius: 999, color: '#fff', background: 'var(--danger)', fontSize: 10 }
+                : { marginLeft: 4, opacity: 0.7 }}>
+                {countFor(s)}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -87,7 +100,7 @@ export default function SurveyListPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {filtered.map((r) => {
             const unassigned = !r.surveyor_id;
-            const canEdit = r.sync_status === 'draft' || r.sync_status === 'failed';
+            const canEdit = r.sync_status === 'draft' || r.sync_status === 'failed' || r.sync_status === 'returned';
             return (
               <div key={r.response_id} className="card" style={{ padding: '14px 18px' }}>
                 <div className="flex items-center justify-between">
@@ -100,6 +113,11 @@ export default function SurveyListPage() {
                       {r.gps_lat && r.gps_lng ? ' · 📍 GPS' : ''}
                       {unassigned ? ' · Unassigned legacy survey' : ''}
                     </div>
+                    {r.sync_status === 'returned' && r.rejection_reason && (
+                      <div className="text-small" style={{ marginTop: 4, color: 'var(--danger)' }}>
+                        {r.rejection_reason}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-8" style={{ marginLeft: 12 }}>
                     <span className={`badge ${statusColor[r.sync_status] ?? 'badge-gray'}`}>
@@ -112,7 +130,7 @@ export default function SurveyListPage() {
                         Edit
                       </Link>
                     )}
-                    {!unassigned && r.sync_status !== 'synced' && (
+                    {!unassigned && r.sync_status !== 'synced' && r.sync_status !== 'returned' && (
                       <button className="btn btn-ghost btn-sm"
                         style={{ color: 'var(--danger)' }}
                         onClick={() => setConfirmDelete(r.response_id)}>

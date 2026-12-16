@@ -31,6 +31,17 @@ export interface ApprovedSurveyPage {
   counts: SurveyCounts;
 }
 
+export interface ReturnedSurveyItem {
+  response_id: string;
+  unit_id: string;
+  unit_name: string;
+  revision: number;
+  rejection_reason: string;
+  rejected_by_name: string | null;
+  rejected_at: string | null;
+  rejection_section_code: string | null;
+}
+
 // Include unit approval-log data for older responses that were not updated by the review action.
 const APPROVED_FROM = `
   FROM survey_responses sr
@@ -52,6 +63,20 @@ const APPROVED_FROM = `
 export class SurveyResponseService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
+  async listReturnedForSurveyor(surveyorId: string): Promise<ReturnedSurveyItem[]> {
+    return this.dataSource.query(
+      `SELECT sr.id AS response_id, sr.unit_id, iu.name AS unit_name, sr.revision,
+              sr.rejection_reason, u.full_name AS rejected_by_name,
+              sr.rejected_at, sr.rejection_section_code
+         FROM survey_responses sr
+         JOIN industrial_units iu ON iu.id = sr.unit_id
+         LEFT JOIN users u ON u.id = sr.rejected_by
+        WHERE sr.surveyor_id = $1 AND sr.status = 'REJECTED'
+        ORDER BY sr.rejected_at DESC NULLS LAST, sr.id DESC`,
+      [surveyorId],
+    );
+  }
+
   async listApprovedForSurveyor(surveyorId: string, rawPage?: unknown): Promise<ApprovedSurveyPage> {
     const parsed = Number.parseInt(String(rawPage ?? '1'), 10);
     const page = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
@@ -63,7 +88,8 @@ export class SurveyResponseService {
               OR (iu.approval_status = 'CONFIRMED' AND sr.status = 'PENDING_CONFIRMATION')
          )::int AS approved,
          COUNT(*) FILTER (
-           WHERE sr.status = 'PENDING_CONFIRMATION' AND iu.approval_status <> 'CONFIRMED'
+           WHERE sr.status IN ('PENDING_CONFIRMATION', 'SUBMITTED')
+             AND iu.approval_status <> 'CONFIRMED'
          )::int AS awaiting_review,
          COUNT(*) FILTER (WHERE sr.status IN ('RETURNED', 'REJECTED'))::int AS returned
          FROM survey_responses sr

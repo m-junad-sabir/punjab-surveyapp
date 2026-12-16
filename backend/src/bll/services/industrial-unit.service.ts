@@ -6,6 +6,7 @@ import { IndustrialUnit } from '../../dal/entities/industrial-unit.entity';
 export interface ApproveRejectDto {
   response_id?: string;
   remarks?: string;
+  section_code?: string;
 }
 
 export interface IndustrialUnitListUser {
@@ -109,19 +110,61 @@ export class IndustrialUnitService {
     supervisorId: string,
     dto: ApproveRejectDto = {},
   ): Promise<{ message: string }> {
-    const unit = await this.findOne(unitId);
+    return this.dataSource.transaction(async (manager) => {
+      const units: Array<{ id: string; name: string; approval_status: string }> = await manager.query(
+        'SELECT id, name, approval_status FROM industrial_units WHERE id = $1 FOR UPDATE',
+        [unitId],
+      );
+      const unit = units[0];
+      if (!unit) throw new NotFoundException(`Industrial unit ${unitId} not found`);
+      if (unit.approval_status !== 'PENDING') {
+        throw new BadRequestException('Only pending industrial units can be approved.');
+      }
 
-    await this.unitRepo.update(unitId, { approval_status: 'CONFIRMED' });
+      const responses: Array<{ id: string; revision: number }> = await manager.query(
+        `SELECT id, revision FROM survey_responses
+          WHERE unit_id = $1
+            AND status IN ('PENDING_CONFIRMATION', 'SUBMITTED')
+            AND ($2::uuid IS NULL OR id = $2)
+          FOR UPDATE`,
+        [unitId, dto.response_id ?? null],
+      );
+      if (dto.response_id && !responses.length) {
+        throw new NotFoundException('Pending survey response not found for this industrial unit.');
+      }
 
-    await this.dataSource.query(
-      `INSERT INTO unit_approval_log (unit_id, action, acted_by, response_id, remarks, acted_at)
-       VALUES ($1, 'CONFIRMED', $2, $3, $4, NOW())`,
-      [unitId, supervisorId, dto.response_id ?? null, dto.remarks ?? null],
-    );
+      await manager.query(
+        `UPDATE industrial_units SET approval_status = 'CONFIRMED', updated_at = NOW()
+          WHERE id = $1`,
+        [unitId],
+      );
+      for (const response of responses) {
+        await manager.query(
+          `UPDATE survey_responses
+              SET status = 'CONFIRMED', confirmed_by = $1, confirmed_at = NOW(),
+                  rejection_reason = NULL, rejected_by = NULL, rejected_at = NULL,
+                  rejection_section_code = NULL
+            WHERE id = $2`,
+          [supervisorId, response.id],
+        );
+        await manager.query(
+          `INSERT INTO unit_approval_log
+             (unit_id, action, acted_by, response_id, remarks, revision, acted_at)
+           VALUES ($1, 'CONFIRMED', $2, $3, $4, $5, NOW())`,
+          [unitId, supervisorId, response.id, dto.remarks ?? null, response.revision],
+        );
+      }
+      if (!responses.length) {
+        await manager.query(
+          `INSERT INTO unit_approval_log
+             (unit_id, action, acted_by, response_id, remarks, revision, acted_at)
+           VALUES ($1, 'CONFIRMED', $2, NULL, $3, 1, NOW())`,
+          [unitId, supervisorId, dto.remarks ?? null],
+        );
+      }
 
-    await this.setResponseDecision(unitId, 'CONFIRMED', supervisorId, dto.response_id);
-
-    return { message: `Unit "${unit.name}" approved.` };
+      return { message: `Unit "${unit.name}" approved.` };
+    });
   }
 
   async rejectUnit(
@@ -129,40 +172,68 @@ export class IndustrialUnitService {
     supervisorId: string,
     dto: ApproveRejectDto = {},
   ): Promise<{ message: string }> {
-    const unit = await this.findOne(unitId);
-
-    await this.unitRepo.update(unitId, { approval_status: 'REJECTED' });
-
-    await this.dataSource.query(
-      `INSERT INTO unit_approval_log (unit_id, action, acted_by, response_id, remarks, acted_at)
-       VALUES ($1, 'REJECTED', $2, $3, $4, NOW())`,
-      [unitId, supervisorId, dto.response_id ?? null, dto.remarks ?? null],
-    );
-
-    await this.setResponseDecision(unitId, 'REJECTED', supervisorId, dto.response_id);
-
-    return { message: `Unit "${unit.name}" rejected.` };
-  }
-
-  /** Without an explicit response_id, applies the decision to the unit's responses awaiting review. */
-  private async setResponseDecision(
-    unitId: string,
-    status: 'CONFIRMED' | 'REJECTED',
-    supervisorId: string,
-    responseId?: string,
-  ): Promise<void> {
-    if (responseId) {
-      await this.dataSource.query(
-        `UPDATE survey_responses SET status = $1, confirmed_by = $2, confirmed_at = NOW()
-          WHERE id = $3 AND unit_id = $4`,
-        [status, supervisorId, responseId, unitId],
-      );
-      return;
+    const reason = typeof dto?.remarks === 'string' ? dto.remarks.trim() : '';
+    if (reason.length < 10) {
+      throw new BadRequestException('A rejection reason of at least 10 characters is required.');
     }
-    await this.dataSource.query(
-      `UPDATE survey_responses SET status = $1, confirmed_by = $2, confirmed_at = NOW()
-        WHERE unit_id = $3 AND status = 'PENDING_CONFIRMATION'`,
-      [status, supervisorId, unitId],
-    );
+    if (dto.section_code && !/^[A-L]$/.test(dto.section_code)) {
+      throw new BadRequestException('Section code must be a valid survey section.');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const units: Array<{ id: string; name: string; approval_status: string }> = await manager.query(
+        'SELECT id, name, approval_status FROM industrial_units WHERE id = $1 FOR UPDATE',
+        [unitId],
+      );
+      const unit = units[0];
+      if (!unit) throw new NotFoundException(`Industrial unit ${unitId} not found`);
+      if (unit.approval_status !== 'PENDING') {
+        throw new BadRequestException('Only pending industrial units can be returned.');
+      }
+
+      const responses: Array<{ id: string; revision: number }> = await manager.query(
+        `SELECT id, revision FROM survey_responses
+          WHERE unit_id = $1
+            AND status IN ('PENDING_CONFIRMATION', 'SUBMITTED')
+            AND ($2::uuid IS NULL OR id = $2)
+          FOR UPDATE`,
+        [unitId, dto.response_id ?? null],
+      );
+      if (dto.response_id && !responses.length) {
+        throw new NotFoundException('Pending survey response not found for this industrial unit.');
+      }
+
+      await manager.query(
+        `UPDATE industrial_units SET approval_status = 'RETURNED', updated_at = NOW()
+          WHERE id = $1`,
+        [unitId],
+      );
+      for (const response of responses) {
+        await manager.query(
+          `UPDATE survey_responses
+              SET status = 'REJECTED', rejection_reason = $1, rejected_by = $2,
+                  rejected_at = NOW(), rejection_section_code = $3,
+                  confirmed_by = NULL, confirmed_at = NULL
+            WHERE id = $4`,
+          [reason, supervisorId, dto.section_code ?? null, response.id],
+        );
+        await manager.query(
+          `INSERT INTO unit_approval_log
+             (unit_id, action, acted_by, response_id, remarks, revision, section_code, acted_at)
+           VALUES ($1, 'REJECTED', $2, $3, $4, $5, $6, NOW())`,
+          [unitId, supervisorId, response.id, reason, response.revision, dto.section_code ?? null],
+        );
+      }
+      if (!responses.length) {
+        await manager.query(
+          `INSERT INTO unit_approval_log
+             (unit_id, action, acted_by, response_id, remarks, revision, section_code, acted_at)
+           VALUES ($1, 'REJECTED', $2, NULL, $3, 1, $4, NOW())`,
+          [unitId, supervisorId, reason, dto.section_code ?? null],
+        );
+      }
+
+      return { message: `Unit "${unit.name}" returned for revision.` };
+    });
   }
 }

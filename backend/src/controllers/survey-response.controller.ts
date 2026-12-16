@@ -8,6 +8,11 @@ import { CurrentUser } from '../common/decorators/user.decorator';
 export class SurveyResponseController {
   constructor(private readonly responseService: SurveyResponseService) {}
 
+  @Get('returned')
+  async returned(@CurrentUser() user: any) {
+    return this.responseService.listReturnedForSurveyor(user.user_id);
+  }
+
   /**
    * GET /surveys/mine?status=CONFIRMED&page=1
    * The signed-in user's approved surveys, newest approval first, 10 per page.

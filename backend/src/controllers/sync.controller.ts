@@ -77,6 +77,13 @@ export class SyncController {
 
     return this.syncService.syncBatch(payload);
   }
+
+  @Get(':id')
+  @UseGuards(RbacGuard)
+  @RequirePermissions('SURVEY_SUBMIT')
+  async getReturnedResponse(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.syncService.getReturnedResponse(id, user.user_id);
+  }
 }
 
 @Controller('attachments')

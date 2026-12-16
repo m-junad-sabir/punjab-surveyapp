@@ -53,6 +53,30 @@ let AuthService = class AuthService {
     async listRoles() {
         return this.dataSource.query('SELECT id, code, name FROM roles ORDER BY name, id');
     }
+    async changePassword(userId, dto) {
+        if (!dto || typeof dto.current_password !== 'string' || !dto.current_password) {
+            throw new common_1.BadRequestException('Current password is required.');
+        }
+        if (typeof dto.new_password !== 'string' ||
+            dto.new_password.trim().length < 8 ||
+            Buffer.byteLength(dto.new_password, 'utf8') > 72) {
+            throw new common_1.BadRequestException('New password must be at least 8 characters and no more than 72 UTF-8 bytes.');
+        }
+        if (dto.current_password === dto.new_password) {
+            throw new common_1.BadRequestException('New password must be different from the current password.');
+        }
+        const user = await this.userRepo.findOne({ where: { id: userId } });
+        if (!user || !(await bcrypt.compare(dto.current_password, user.password_hash))) {
+            throw new common_1.BadRequestException('Current password is incorrect.');
+        }
+        const password_hash = await bcrypt.hash(dto.new_password, 10);
+        await this.userRepo.update(userId, {
+            password_hash,
+            must_change_password: false,
+            token_version: user.token_version + 1,
+        });
+        return { message: 'Password changed. Sign in again with your new password.' };
+    }
     async login(dto) {
         const user = await this.userRepo.findOne({
             where: { username: dto.username },
@@ -88,6 +112,7 @@ let AuthService = class AuthService {
                 full_name: user.full_name,
                 role_name: user.role?.name ?? '',
                 permissions,
+                must_change_password: user.must_change_password,
             },
         };
     }

@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import type { OfflineResponse, SyncItemResult } from '../types';
 
 export default function SyncPage() {
-  const { isOnline, refreshResponses } = useSurvey();
+  const { isOnline, refreshResponses, refreshReturnedResponses, returnedError } = useSurvey();
   const { user } = useAuth();
   const [all,     setAll]     = useState<OfflineResponse[]>([]);
   const [pending, setPending] = useState<OfflineResponse[]>([]);
@@ -47,6 +47,7 @@ export default function SyncPage() {
         const localPhotos = await getPhotosForResponse(response.response_id);
         for (const photoId of photoIds) {
           const photo = localPhotos.find((candidate) => candidate.photo_id === photoId) ?? await getPhoto(photoId);
+          if (!photo && response.rejection_reason) continue;
           if (!photo || photo.owner_id !== user?.user_id || photo.response_id !== response.response_id) {
             throw new Error('A required photo is missing from this account’s local storage. Reopen the survey and recapture it.');
           }
@@ -60,6 +61,7 @@ export default function SyncPage() {
           response_id:    r.response_id,
           surveyor_id:    r.surveyor_id,
           form_id:        r.form_id,
+          unit_id:        r.unit_id,
           gps_lat:        r.gps_lat,
           gps_lng:        r.gps_lng,
           gps_accuracy_m: r.gps_accuracy_m,
@@ -77,6 +79,7 @@ export default function SyncPage() {
       for (const result of data.results ?? []) {
         const local = pending.find((r) => r.response_id === result.response_id);
         if (local) {
+          const resubmitted = result.status === 'synced' || result.status === 'duplicate_flagged';
           await saveResponse({
             ...local,
             sync_status: result.status === 'synced' ||
@@ -84,6 +87,11 @@ export default function SyncPage() {
               result.status === 'already_synced'
               ? 'synced'
               : 'failed',
+            revision: result.revision ?? local.revision,
+            rejection_reason: resubmitted ? null : local.rejection_reason,
+            rejected_by_name: resubmitted ? null : local.rejected_by_name,
+            rejected_at: resubmitted ? null : local.rejected_at,
+            rejection_section_code: resubmitted ? null : local.rejection_section_code,
           });
         }
       }
@@ -97,6 +105,7 @@ export default function SyncPage() {
       });
 
       await refreshResponses();
+      await refreshReturnedResponses();
       await load();
     } catch (err: any) {
       setError(err?.message ?? 'Sync failed. Please try again.');
@@ -132,6 +141,9 @@ export default function SyncPage() {
       </div>
 
       {error && <div className="alert alert-error" style={{ marginBottom: 20 }}>{error}</div>}
+      {returnedError && <div className="alert alert-error" role="alert" style={{ marginBottom: 20 }}>
+        Unable to refresh returned surveys: {returnedError}
+      </div>}
 
       {/* KPIs */}
       <div className="grid grid-4" style={{ marginBottom: 24 }}>

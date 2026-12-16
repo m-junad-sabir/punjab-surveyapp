@@ -318,15 +318,24 @@ CREATE TABLE survey_responses (
   gps_lat numeric(9,6),
   gps_lng numeric(9,6),
   gps_accuracy_m numeric(8,2),
-  status varchar(25) DEFAULT 'DRAFT' NOT NULL CHECK (status IN ('DRAFT','PENDING_CONFIRMATION','CONFIRMED','RETURNED','REJECTED')),
+  status varchar(25) DEFAULT 'DRAFT' NOT NULL CHECK (status IN ('DRAFT','PENDING_CONFIRMATION','SUBMITTED','CONFIRMED','RETURNED','REJECTED')),
   sync_status varchar(20) DEFAULT 'PENDING' NOT NULL CHECK (sync_status IN ('PENDING','SYNCED','REJECTED','DUPLICATE')),
+  revision integer NOT NULL DEFAULT 1,
+  rejection_reason text,
+  rejected_by uuid REFERENCES users(id),
+  rejected_at timestamptz,
+  assigned_supervisor_id uuid REFERENCES users(id),
+  rejection_section_code char(1) CHECK (rejection_section_code IS NULL OR rejection_section_code ~ '^[A-L]$'),
+  answers_snapshot jsonb,
   started_at timestamptz NOT NULL,
   completed_at timestamptz,
   submitted_at timestamptz,
   confirmed_by uuid REFERENCES users(id),
   confirmed_at timestamptz,
   synced_at timestamptz,
-  app_version varchar(20)
+  app_version varchar(20),
+  CONSTRAINT survey_responses_rejection_reason_check
+    CHECK (status <> 'REJECTED' OR NULLIF(BTRIM(rejection_reason), '') IS NOT NULL)
 );
 
 -- A-i(a): people interviewed during this survey visit.
@@ -346,7 +355,8 @@ CREATE TABLE survey_attachments (
   file_type varchar(20),
   file_name text,
   storage_path text NOT NULL,
-  captured_at timestamptz
+  captured_at timestamptz,
+  source_photo_id uuid
 );
 
 -- Before/after record of every correction to a survey.
@@ -370,6 +380,8 @@ CREATE TABLE unit_approval_log (
   action varchar(25) NOT NULL CHECK (action IN ('SUBMITTED','CONFIRMED','RETURNED','REJECTED')),
   acted_by uuid NOT NULL REFERENCES users(id),
   remarks text,
+  revision integer NOT NULL DEFAULT 1,
+  section_code char(1) CHECK (section_code IS NULL OR section_code ~ '^[A-L]$'),
   acted_at timestamptz DEFAULT now() NOT NULL
 );
 
@@ -831,6 +843,9 @@ CREATE INDEX idx_survey_responses_confirmed_by ON survey_responses (confirmed_by
 CREATE INDEX idx_survey_responses_surveyor_confirmed
   ON survey_responses (surveyor_id, confirmed_at DESC NULLS LAST, id DESC)
   WHERE status = 'CONFIRMED';
+CREATE INDEX idx_survey_responses_returned
+  ON survey_responses (surveyor_id, rejected_at DESC, id DESC)
+  WHERE status = 'REJECTED';
 CREATE INDEX idx_survey_attachments_response_id ON survey_attachments (response_id);
 CREATE INDEX idx_response_edit_log_response_id ON response_edit_log (response_id);
 CREATE INDEX idx_response_edit_log_edited_by ON response_edit_log (edited_by);

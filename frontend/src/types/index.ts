@@ -164,6 +164,7 @@ export interface AnswerValue {
 export interface OfflineResponse {
   response_id:    string;   // client-generated UUID — IDB primary key
   form_id:        number;
+  unit_id?:       string;
   surveyor_id?:   string;
   device_id:      string;
   gps_lat?:       number;
@@ -172,8 +173,13 @@ export interface OfflineResponse {
   started_at:     string;   // ISO datetime
   submitted_at?:  string;
   answers:        AnswerValue[];
-  sync_status:    'draft' | 'pending_sync' | 'synced' | 'failed';
+  sync_status:    'draft' | 'pending_sync' | 'synced' | 'failed' | 'returned';
   created_at:     string;
+  revision?:      number;
+  rejection_reason?: string | null;
+  rejected_by_name?: string | null;
+  rejected_at?:   string | null;
+  rejection_section_code?: string | null;
 }
 
 // ── Industrial Unit (matches industrial_units table) ─────────
@@ -224,6 +230,28 @@ export interface ApprovedSurveyPage {
   total:       number;
   totalPages:  number;
   counts:      SurveyCounts;
+}
+
+export interface ReturnedSurveyItem {
+  response_id: string;
+  unit_id: string;
+  unit_name: string;
+  revision: number;
+  rejection_reason: string;
+  rejected_by_name: string | null;
+  rejected_at: string | null;
+  rejection_section_code: string | null;
+}
+
+export interface ReturnedResponsePayload extends ReturnedSurveyItem {
+  form_id: number;
+  device_id: string | null;
+  gps_lat: number | null;
+  gps_lng: number | null;
+  gps_accuracy_m: number | null;
+  started_at: string;
+  submitted_at: string | null;
+  answers: AnswerValue[];
 }
 
 // ── Sync ─────────────────────────────────────────────────────

@@ -29,6 +29,9 @@ let AuthController = class AuthController {
         };
         return this.authService.login(dto);
     }
+    async changePassword(user, body) {
+        return this.authService.changePassword(user.user_id, body);
+    }
     async register(body) {
         const dto = {
             username: body.username,
@@ -62,6 +65,16 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "login", null);
+__decorate([
+    (0, common_1.Post)('change-password'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
+    __param(0, (0, user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "changePassword", null);
 __decorate([
     (0, common_1.Post)('register'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),

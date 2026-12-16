@@ -98,7 +98,7 @@ The work is split into **three delivery waves** so the most important work ships
 **API**
 - `POST /industrial-units/:id/reject`: `remarks` is **required** and must be at least 10 characters after trimming (DTO validation, `400` otherwise). The same rule applies to the Dashboard rejection endpoint.
 - Rejection sets `status='REJECTED'`, sets the reason fields, sets `industrial_units.approval_status='RETURNED'`, and creates a notification for `surveyor_id` (Phase 13 table; until then the list endpoint is enough).
-- Add `GET /surveys/returned`, which lists the current surveyor's rejected responses with their reasons. The existing `GET /sync/:id` returns the full payload so the survey can be rebuilt locally.
+- Add `GET /surveys/returned`, which lists the current surveyor's rejected responses with their reasons. `GET /sync/:id` returns the owner-only answer payload so the survey can be rebuilt locally; retain that payload on sync for cross-device recovery.
 - Sync: if `existing.status = 'REJECTED'` **and** `existing.surveyor_id = currentUser`, accept the upload as **resubmission**. In one transaction, delete child rows, rewrite them (reuse `survey-response-writer`), set `revision = revision + 1` and `status='SUBMITTED'`, and clear the reason fields while keeping them in `unit_approval_log`. Otherwise keep today's `already_synced` behavior. Only the original surveyor may resubmit.
 
 **Mobile**

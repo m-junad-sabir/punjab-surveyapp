@@ -51,6 +51,34 @@ __decorate([
     __metadata("design:type", String)
 ], SurveyResponse.prototype, "status", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'integer', default: 1 }),
+    __metadata("design:type", Number)
+], SurveyResponse.prototype, "revision", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'text', nullable: true }),
+    __metadata("design:type", String)
+], SurveyResponse.prototype, "rejection_reason", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'uuid', nullable: true }),
+    __metadata("design:type", String)
+], SurveyResponse.prototype, "rejected_by", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'timestamptz', nullable: true }),
+    __metadata("design:type", Date)
+], SurveyResponse.prototype, "rejected_at", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'uuid', nullable: true }),
+    __metadata("design:type", String)
+], SurveyResponse.prototype, "assigned_supervisor_id", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'char', length: 1, nullable: true }),
+    __metadata("design:type", String)
+], SurveyResponse.prototype, "rejection_section_code", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'jsonb', nullable: true }),
+    __metadata("design:type", Array)
+], SurveyResponse.prototype, "answers_snapshot", void 0);
+__decorate([
     (0, typeorm_1.Column)({ length: 20, default: 'PENDING' }),
     __metadata("design:type", String)
 ], SurveyResponse.prototype, "sync_status", void 0);
