@@ -7,9 +7,10 @@ export interface User {
   user_id:   string;   // maps to users.id
   username:  string;
   full_name: string;
+  role_code: string;
   role_name: string;
   permissions: string[];
-  districts?: string[];
+  districts?: Array<{ id: number; code: string; name: string }>;
   must_change_password?: boolean;
 }
 

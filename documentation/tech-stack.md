@@ -42,7 +42,7 @@ Frontend code is divided into `pages`, `components`, `context`, `lib`, `styles`,
 | Text search extension | `pg_trgm` | Enabled by the schema for trigram indexing and future similarity queries. |
 | Driver | `pg` | Node.js PostgreSQL access. |
 
-The schema contains 64 application tables, plus PostGIS's `spatial_ref_sys` in the inspected live database (65 base tables in that snapshot). `survey_responses` links a capture to its establishment, form, and surveyor. Sections B–K use normalized one-to-one/repeating tables, with generic choice/share/matrix answer tables where appropriate. Sync currently performs establishment-name similarity scoring in the NestJS service and GPS proximity checks through PostGIS.
+The current fresh-install schema contains 69 application tables. The last inspected live database snapshot reported 65 base tables, including PostGIS's `spatial_ref_sys`; it predates Phase 8 and has not been rechecked. Existing databases need `migration_20_district_assignments.sql` before deploying Phase 8. `survey_responses` links a capture to its establishment, form, and surveyor. Sections B–K use normalized one-to-one/repeating tables, with generic choice/share/matrix answer tables where appropriate. Sync currently performs establishment-name similarity scoring in the NestJS service and GPS proximity checks through PostGIS.
 
 ## Current local development configuration
 

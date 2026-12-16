@@ -76,6 +76,9 @@ describe('Section C sync and persistence', () => {
       if (sql.includes('SELECT id, code, description FROM hs_codes')) {
         return parameters[0] === 50 ? [{ id: 50, code: '1701', description: 'Sugar' }] : [];
       }
+      if (sql.includes('unit.district_id IS NOT NULL')) {
+        return [{ district_id: 1, assigned_supervisor_id: 'supervisor-id' }];
+      }
       if (sql.includes('INSERT INTO products')) return [{ id: nextProductId++ }];
       if (sql.includes('SELECT unit.unit_code')) return [{
         unit_code: null, mapped_district_id: 1, short_code: 'LHE',

@@ -7,10 +7,10 @@ describe('IndustrialUnitService review decisions', () => {
   function setup() {
     const manager = {
       query: jest.fn(async (sql: string) => {
-        if (sql.includes('SELECT id, name, approval_status FROM industrial_units')) {
+        if (sql.includes('SELECT unit.id, unit.name, unit.approval_status')) {
           return [{ id: 'unit-1', name: 'Test Unit', approval_status: 'PENDING' }];
         }
-        if (sql.includes('SELECT id, revision FROM survey_responses')) {
+        if (sql.includes('SELECT response.id, response.revision')) {
           return [{ id: 'response-1', revision: 2 }];
         }
         return [];
@@ -31,7 +31,10 @@ describe('IndustrialUnitService review decisions', () => {
   it('requires a rejection reason with at least 10 non-whitespace characters', async () => {
     const { service, dataSource } = setup();
 
-    await expect(service.rejectUnit('unit-1', 'reviewer-1', { remarks: '  too short  ' }))
+    await expect(service.rejectUnit('unit-1', {
+      user_id: 'reviewer-1',
+      role_code: 'ADMIN',
+    }, { remarks: '  too short  ' }))
       .rejects.toThrow(BadRequestException);
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
@@ -39,7 +42,10 @@ describe('IndustrialUnitService review decisions', () => {
   it('returns the unit and records the reason and revision in one transaction', async () => {
     const { service, manager, dataSource } = setup();
 
-    await service.rejectUnit('unit-1', 'reviewer-1', {
+    await service.rejectUnit('unit-1', {
+      user_id: 'reviewer-1',
+      role_code: 'ADMIN',
+    }, {
       remarks: '  Please complete the employment section.  ',
       section_code: 'D',
     });
@@ -56,6 +62,25 @@ describe('IndustrialUnitService review decisions', () => {
     expect(manager.query).toHaveBeenCalledWith(
       expect.stringContaining("'REJECTED', $2, $3, $4, $5, $6"),
       ['unit-1', 'reviewer-1', 'response-1', 'Please complete the employment section.', 2, 'D'],
+    );
+  });
+
+  it('scopes supervisor approval transactions to their active districts', async () => {
+    const { service, manager } = setup();
+
+    await service.approveUnit('unit-1', {
+      user_id: 'supervisor-1',
+      role_code: 'SUPERVISOR',
+      permissions: ['SURVEY_CONFIRM'],
+    });
+
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining('scoped_assignment.assignment_role = $3'),
+      ['unit-1', 'supervisor-1', 'SUPERVISOR'],
+    );
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining('scoped_assignment.assignment_role = $4'),
+      ['unit-1', null, 'supervisor-1', 'SUPERVISOR'],
     );
   });
 });

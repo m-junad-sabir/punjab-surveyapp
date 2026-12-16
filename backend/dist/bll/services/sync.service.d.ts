@@ -61,4 +61,5 @@ export declare class SyncService {
         status: string;
         results: SyncItemResult[];
     }>;
+    private resolveSurveyorAssignment;
 }

@@ -43,8 +43,7 @@ export class IndustrialUnitController {
 
   /**
    * GET /industrial-units
-   * Units are paginated and scoped to the current user unless their permissions
-   * allow them to review or view all units.
+   * Units are paginated and scoped to the caller's district assignments.
    */
   @Get()
   async findAll(
@@ -78,7 +77,7 @@ export class IndustrialUnitController {
     @Body() body: ApproveRejectDto,
     @CurrentUser() user: any,
   ) {
-    return this.unitService.approveUnit(id, user.user_id, body);
+    return this.unitService.approveUnit(id, user, body);
   }
 
   /**
@@ -98,6 +97,6 @@ export class IndustrialUnitController {
     @Body() body: RejectUnitDto,
     @CurrentUser() user: any,
   ) {
-    return this.unitService.rejectUnit(id, user.user_id, body);
+    return this.unitService.rejectUnit(id, user, body);
   }
 }

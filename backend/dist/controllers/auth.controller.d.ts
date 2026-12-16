@@ -40,6 +40,8 @@ export declare class AuthController {
     }): Promise<{
         message: string;
     }>;
-    me(user: any): Promise<any>;
+    me(user: {
+        user_id: string;
+    }): Promise<object>;
 }
 export {};

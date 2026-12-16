@@ -31,11 +31,13 @@ const industrial_unit_service_1 = require("./bll/services/industrial-unit.servic
 const photo_service_1 = require("./bll/services/photo.service");
 const photo_storage_service_1 = require("./bll/services/photo-storage.service");
 const survey_response_service_1 = require("./bll/services/survey-response.service");
+const district_assignment_service_1 = require("./bll/services/district-assignment.service");
 const auth_controller_1 = require("./controllers/auth.controller");
 const survey_form_controller_1 = require("./controllers/survey-form.controller");
 const sync_controller_1 = require("./controllers/sync.controller");
 const industrial_unit_controller_1 = require("./controllers/industrial-unit.controller");
 const survey_response_controller_1 = require("./controllers/survey-response.controller");
+const district_assignment_controller_1 = require("./controllers/district-assignment.controller");
 const databaseLogger = new common_2.Logger('Database');
 let AppModule = class AppModule {
 };
@@ -87,6 +89,7 @@ exports.AppModule = AppModule = __decorate([
             sync_controller_1.AttachmentController,
             industrial_unit_controller_1.IndustrialUnitController,
             survey_response_controller_1.SurveyResponseController,
+            district_assignment_controller_1.DistrictAssignmentController,
         ],
         providers: [
             auth_service_1.AuthService,
@@ -96,6 +99,7 @@ exports.AppModule = AppModule = __decorate([
             photo_service_1.PhotoService,
             photo_storage_service_1.PhotoStorageService,
             survey_response_service_1.SurveyResponseService,
+            district_assignment_service_1.DistrictAssignmentService,
         ],
     })
 ], AppModule);

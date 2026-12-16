@@ -261,7 +261,7 @@ export default function NavDrawer({ open, onClose }: Props) {
                 {user?.districts === undefined
                   ? 'Not available yet'
                   : user.districts.length
-                    ? user.districts.join(', ')
+                    ? user.districts.map((district) => district.name).join(', ')
                     : 'No districts assigned'}
               </strong>
             </div>

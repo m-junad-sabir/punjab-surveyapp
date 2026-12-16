@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager } from 'typeorm';
 import { SurveyResponse } from '../../dal/entities/survey-response.entity';
@@ -16,6 +16,7 @@ import { normalizeSectionKAnswers } from './section-k';
 import { surveyAnswerFormatError } from './sync-validation';
 import { assignResponseCode, assignUnitCode } from './formal-ids';
 import { QUESTION_INPUTS } from './survey-questionnaire';
+import { scopeByDistricts } from '../../common/utils/district-scope';
 import {
   clearHiddenSurveyAnswers,
   createIndustrialUnit,
@@ -356,6 +357,9 @@ export class SyncService {
             where: { id: resp.response_id },
             lock: { mode: 'pessimistic_write' },
           });
+          if (existing && existing.surveyor_id !== user_id) {
+            throw new ConflictException('This response ID already belongs to another account.');
+          }
           const isResubmission = existing?.status === 'REJECTED' && existing.surveyor_id === user_id;
           if (existing && !isResubmission) {
             const units: Array<{ unit_code: string | null }> = await trx.query(
@@ -528,6 +532,7 @@ export class SyncService {
             await updateExistingUnitCapitalInvestment(trx, linkedUnitId, answers);
           }
 
+          const assignment = await this.resolveSurveyorAssignment(trx, linkedUnitId, user_id);
           const unitCodeResult = await assignUnitCode(trx, linkedUnitId);
           const responseCode = await assignResponseCode(trx, existing?.response_code);
 
@@ -539,6 +544,8 @@ export class SyncService {
             form_id:       resp.form_id,
             unit_id:       linkedUnitId,
             surveyor_id:   user_id,
+            district_id:   assignment.district_id,
+            assigned_supervisor_id: assignment.assigned_supervisor_id,
             device_id,
             gps_lat:       gpsLat,
             gps_lng:       gpsLng,
@@ -632,6 +639,7 @@ export class SyncService {
           unit_code_pending_reason: null,
         });
       }
+
     }
 
     // ── Update sync log ────────────────────────────────────────────────────────
@@ -654,5 +662,76 @@ export class SyncService {
     );
 
     return { sync_id: syncLogId, status: finalStatus.toLowerCase(), results };
+  }
+
+  private async resolveSurveyorAssignment(
+    manager: EntityManager,
+    unitId: string,
+    surveyorId: string,
+  ): Promise<{ district_id: number; assigned_supervisor_id: string | null }> {
+    const scope = scopeByDistricts(
+      { user_id: surveyorId, role_code: 'SURVEYOR' },
+      'unit.district_id',
+      3,
+    );
+    const rows: Array<{ district_id: number; assigned_supervisor_id: string | null }> =
+      await manager.query(
+        `SELECT unit.district_id,
+                COALESCE(
+                  (
+                    SELECT assignment.supervisor_id
+                      FROM user_district_assignments assignment
+                      JOIN user_district_assignments lead_assignment
+                        ON lead_assignment.user_id = assignment.supervisor_id
+                       AND lead_assignment.district_id = assignment.district_id
+                       AND lead_assignment.assignment_role = 'SUPERVISOR'
+                       AND lead_assignment.is_active
+                      JOIN users lead ON lead.id = lead_assignment.user_id AND lead.is_active
+                      JOIN roles lead_role ON lead_role.id = lead.role_id AND lead_role.code = 'SUPERVISOR'
+                     WHERE assignment.user_id = $1
+                       AND assignment.district_id = unit.district_id
+                       AND assignment.assignment_role = 'SURVEYOR'
+                       AND assignment.is_active
+                       AND assignment.supervisor_id IS NOT NULL
+                     ORDER BY assignment.valid_from DESC, assignment.id DESC
+                     LIMIT 1
+                  ),
+                  (
+                    SELECT surveyor.supervisor_id
+                      FROM users surveyor
+                      JOIN users lead ON lead.id = surveyor.supervisor_id AND lead.is_active
+                      JOIN roles lead_role ON lead_role.id = lead.role_id AND lead_role.code = 'SUPERVISOR'
+                      JOIN user_district_assignments lead_assignment
+                        ON lead_assignment.user_id = lead.id
+                       AND lead_assignment.district_id = unit.district_id
+                       AND lead_assignment.assignment_role = 'SUPERVISOR'
+                       AND lead_assignment.is_active
+                     WHERE surveyor.id = $1
+                     LIMIT 1
+                  ),
+                  (
+                    SELECT lead_assignment.user_id
+                      FROM user_district_assignments lead_assignment
+                      JOIN users lead ON lead.id = lead_assignment.user_id AND lead.is_active
+                      JOIN roles lead_role ON lead_role.id = lead.role_id AND lead_role.code = 'SUPERVISOR'
+                     WHERE lead_assignment.district_id = unit.district_id
+                       AND lead_assignment.assignment_role = 'SUPERVISOR'
+                       AND lead_assignment.is_active
+                     ORDER BY lead_assignment.valid_from, lead_assignment.user_id
+                     LIMIT 1
+                  )
+                ) AS assigned_supervisor_id
+           FROM industrial_units unit
+          WHERE unit.id = $2
+            AND unit.district_id IS NOT NULL
+            AND ${scope.where}`,
+        [surveyorId, unitId, ...scope.parameters],
+      );
+    if (!rows[0]) {
+      throw new ForbiddenException(
+        'This survey district is not assigned to your account. Choose an assigned district before syncing.',
+      );
+    }
+    return rows[0];
   }
 }

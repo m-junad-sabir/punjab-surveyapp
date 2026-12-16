@@ -101,10 +101,10 @@ let AttachmentController = class AttachmentController {
         this.photoService = photoService;
     }
     async listUnitAttachments(unitId, user) {
-        return this.photoService.listUnitAttachments(unitId, user.user_id, user.permissions?.includes('SURVEY_CONFIRM') ?? false);
+        return this.photoService.listUnitAttachments(unitId, user);
     }
     async getAttachment(id, user, response) {
-        const image = await this.photoService.getAttachment(id, user.user_id, user.permissions?.includes('SURVEY_CONFIRM') ?? false);
+        const image = await this.photoService.getAttachment(id, user);
         response.setHeader('Content-Type', image.contentType);
         response.setHeader('Cache-Control', 'private, no-store');
         response.setHeader('X-Content-Type-Options', 'nosniff');

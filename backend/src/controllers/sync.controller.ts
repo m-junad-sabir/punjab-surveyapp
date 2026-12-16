@@ -96,11 +96,7 @@ export class AttachmentController {
     @Param('unitId') unitId: string,
     @CurrentUser() user: any,
   ) {
-    return this.photoService.listUnitAttachments(
-      unitId,
-      user.user_id,
-      user.permissions?.includes('SURVEY_CONFIRM') ?? false,
-    );
+    return this.photoService.listUnitAttachments(unitId, user);
   }
 
   @Get(':id')
@@ -110,11 +106,7 @@ export class AttachmentController {
     @CurrentUser() user: any,
     @Res() response: Response,
   ) {
-    const image = await this.photoService.getAttachment(
-      id,
-      user.user_id,
-      user.permissions?.includes('SURVEY_CONFIRM') ?? false,
-    );
+    const image = await this.photoService.getAttachment(id, user);
     response.setHeader('Content-Type', image.contentType);
     response.setHeader('Cache-Control', 'private, no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');

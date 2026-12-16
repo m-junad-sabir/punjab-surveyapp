@@ -8,6 +8,11 @@ import { createHash } from 'crypto';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { PhotoStorageService } from './photo-storage.service';
+import { DistrictScopeUser, scopeByDistricts } from '../../common/utils/district-scope';
+
+interface PhotoAccessUser extends DistrictScopeUser {
+  permissions?: string[];
+}
 
 const PHOTO_TYPES = new Set([
   'L_PHOTO_INTERVIEW_SESSION',
@@ -190,30 +195,57 @@ export class PhotoService {
     }
   }
 
-  async getAttachment(photoId: string, ownerId: string, canReviewAll: boolean) {
+  async getAttachment(photoId: string, user: PhotoAccessUser) {
+    const canReviewDistrict = user.role_code === 'SUPERVISOR' &&
+      user.permissions?.includes('SURVEY_CONFIRM');
+    const scope = canReviewDistrict
+      ? scopeByDistricts(user, 'response.district_id', 2)
+      : null;
     const rows: Array<{ storage_path: string; surveyor_id: string; photo_type: string }> = await this.dataSource.query(
       `SELECT a.storage_path, a.photo_type, r.surveyor_id
          FROM survey_attachments a
          JOIN survey_responses r ON r.id = a.response_id
-        WHERE a.id = $1`,
-      [photoId],
+        WHERE a.id = $1
+          AND ${
+            user.role_code === 'ADMIN'
+              ? 'TRUE'
+              : scope
+                ? scope.where
+                : 'r.surveyor_id = $2'
+          }`,
+      user.role_code === 'ADMIN' ? [photoId] : [photoId, ...(scope?.parameters ?? [user.user_id])],
     );
     const attachment = rows[0];
-    if (!attachment || (!canReviewAll && attachment.surveyor_id !== ownerId)) {
+    if (!attachment) {
       throw new NotFoundException('Photo attachment not found.');
     }
     return this.storage.read(attachment.storage_path);
   }
 
-  async listUnitAttachments(unitId: string, ownerId: string, canReviewAll: boolean) {
+  async listUnitAttachments(unitId: string, user: PhotoAccessUser) {
+    const canReviewDistrict = user.role_code === 'SUPERVISOR' &&
+      user.permissions?.includes('SURVEY_CONFIRM');
+    const scope = canReviewDistrict
+      ? scopeByDistricts(user, 'response.district_id', 2)
+      : null;
     return this.dataSource.query(
       `SELECT a.id, a.photo_type, a.captured_at, a.latitude, a.longitude, a.accuracy_m
          FROM survey_attachments a
          JOIN survey_responses r ON r.id = a.response_id
+         JOIN industrial_units unit ON unit.id = r.unit_id
         WHERE r.unit_id = $1
-          AND ($3::boolean = true OR r.surveyor_id = $2)
+          AND r.district_id = unit.district_id
+          AND ${
+            user.role_code === 'ADMIN'
+              ? 'TRUE'
+              : scope
+                ? scope.where
+                : 'r.surveyor_id = $2'
+          }
         ORDER BY a.created_at, a.id`,
-      [unitId, ownerId, canReviewAll],
+      user.role_code === 'ADMIN'
+        ? [unitId]
+        : [unitId, ...(scope?.parameters ?? [user.user_id])],
     );
   }
 }

@@ -75,6 +75,35 @@ CREATE TABLE districts (
 
 CREATE UNIQUE INDEX idx_districts_short_code_unique ON districts (short_code);
 
+CREATE TABLE user_district_assignments (
+  id bigserial NOT NULL PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  district_id integer NOT NULL REFERENCES districts(id) ON DELETE RESTRICT,
+  assignment_role varchar(20) NOT NULL
+    CHECK (assignment_role IN ('SUPERVISOR', 'SURVEYOR')),
+  supervisor_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  assigned_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  valid_from timestamptz NOT NULL DEFAULT now(),
+  valid_to timestamptz,
+  is_active boolean NOT NULL DEFAULT true,
+  CONSTRAINT user_district_assignments_supervisor_role_check
+    CHECK (assignment_role = 'SURVEYOR' OR supervisor_id IS NULL),
+  CONSTRAINT user_district_assignments_validity_check
+    CHECK (valid_to IS NULL OR valid_to >= valid_from),
+  CONSTRAINT user_district_assignments_active_validity_check
+    CHECK (NOT is_active OR valid_to IS NULL)
+);
+
+CREATE UNIQUE INDEX idx_user_district_assignments_active_user_district
+  ON user_district_assignments (user_id, district_id)
+  WHERE is_active;
+CREATE INDEX idx_user_district_assignments_active_district_role
+  ON user_district_assignments (district_id, assignment_role)
+  WHERE is_active;
+CREATE INDEX idx_user_district_assignments_active_supervisor
+  ON user_district_assignments (supervisor_id, district_id)
+  WHERE is_active AND supervisor_id IS NOT NULL;
+
 -- Fourth level. Filtered by the chosen district.
 CREATE TABLE tehsils (
   id serial NOT NULL PRIMARY KEY,
@@ -326,6 +355,7 @@ CREATE TABLE survey_responses (
   form_id integer NOT NULL REFERENCES survey_forms(id),
   unit_id uuid NOT NULL REFERENCES industrial_units(id),
   surveyor_id uuid NOT NULL REFERENCES users(id),
+  district_id integer REFERENCES districts(id),
   device_id varchar(100),
   gps_lat numeric(9,6),
   gps_lng numeric(9,6),
@@ -352,6 +382,11 @@ CREATE TABLE survey_responses (
 
 CREATE UNIQUE INDEX idx_survey_responses_response_code_unique
   ON survey_responses (response_code);
+CREATE INDEX idx_survey_responses_district_status
+  ON survey_responses (district_id, status);
+CREATE INDEX idx_survey_responses_assigned_supervisor_status
+  ON survey_responses (assigned_supervisor_id, status)
+  WHERE assigned_supervisor_id IS NOT NULL;
 
 -- A-i(a): people interviewed during this survey visit.
 CREATE TABLE response_interviewees (

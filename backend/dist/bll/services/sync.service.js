@@ -27,6 +27,7 @@ const section_k_1 = require("./section-k");
 const sync_validation_1 = require("./sync-validation");
 const formal_ids_1 = require("./formal-ids");
 const survey_questionnaire_1 = require("./survey-questionnaire");
+const district_scope_1 = require("../../common/utils/district-scope");
 const survey_response_writer_1 = require("./survey-response-writer");
 function nameSimilarity(a, b) {
     const s1 = (a ?? '').toLowerCase().trim();
@@ -263,6 +264,9 @@ let SyncService = class SyncService {
                         where: { id: resp.response_id },
                         lock: { mode: 'pessimistic_write' },
                     });
+                    if (existing && existing.surveyor_id !== user_id) {
+                        throw new common_1.ConflictException('This response ID already belongs to another account.');
+                    }
                     const isResubmission = existing?.status === 'REJECTED' && existing.surveyor_id === user_id;
                     if (existing && !isResubmission) {
                         const units = await trx.query('SELECT unit_code FROM industrial_units WHERE id = $1', [existing.unit_id]);
@@ -404,6 +408,7 @@ let SyncService = class SyncService {
                     if (existingUnitId) {
                         await (0, survey_response_writer_1.updateExistingUnitCapitalInvestment)(trx, linkedUnitId, answers);
                     }
+                    const assignment = await this.resolveSurveyorAssignment(trx, linkedUnitId, user_id);
                     const unitCodeResult = await (0, formal_ids_1.assignUnitCode)(trx, linkedUnitId);
                     const responseCode = await (0, formal_ids_1.assignResponseCode)(trx, existing?.response_code);
                     const surveyResp = trx.create(survey_response_entity_1.SurveyResponse, {
@@ -413,6 +418,8 @@ let SyncService = class SyncService {
                         form_id: resp.form_id,
                         unit_id: linkedUnitId,
                         surveyor_id: user_id,
+                        district_id: assignment.district_id,
+                        assigned_supervisor_id: assignment.assigned_supervisor_id,
                         device_id,
                         gps_lat: gpsLat,
                         gps_lng: gpsLng,
@@ -500,6 +507,62 @@ let SyncService = class SyncService {
               status            = $5
         WHERE id = $6`, [responses.length, successCount, duplicates, failed, finalStatus, syncLogId]);
         return { sync_id: syncLogId, status: finalStatus.toLowerCase(), results };
+    }
+    async resolveSurveyorAssignment(manager, unitId, surveyorId) {
+        const scope = (0, district_scope_1.scopeByDistricts)({ user_id: surveyorId, role_code: 'SURVEYOR' }, 'unit.district_id', 3);
+        const rows = await manager.query(`SELECT unit.district_id,
+                COALESCE(
+                  (
+                    SELECT assignment.supervisor_id
+                      FROM user_district_assignments assignment
+                      JOIN user_district_assignments lead_assignment
+                        ON lead_assignment.user_id = assignment.supervisor_id
+                       AND lead_assignment.district_id = assignment.district_id
+                       AND lead_assignment.assignment_role = 'SUPERVISOR'
+                       AND lead_assignment.is_active
+                      JOIN users lead ON lead.id = lead_assignment.user_id AND lead.is_active
+                      JOIN roles lead_role ON lead_role.id = lead.role_id AND lead_role.code = 'SUPERVISOR'
+                     WHERE assignment.user_id = $1
+                       AND assignment.district_id = unit.district_id
+                       AND assignment.assignment_role = 'SURVEYOR'
+                       AND assignment.is_active
+                       AND assignment.supervisor_id IS NOT NULL
+                     ORDER BY assignment.valid_from DESC, assignment.id DESC
+                     LIMIT 1
+                  ),
+                  (
+                    SELECT surveyor.supervisor_id
+                      FROM users surveyor
+                      JOIN users lead ON lead.id = surveyor.supervisor_id AND lead.is_active
+                      JOIN roles lead_role ON lead_role.id = lead.role_id AND lead_role.code = 'SUPERVISOR'
+                      JOIN user_district_assignments lead_assignment
+                        ON lead_assignment.user_id = lead.id
+                       AND lead_assignment.district_id = unit.district_id
+                       AND lead_assignment.assignment_role = 'SUPERVISOR'
+                       AND lead_assignment.is_active
+                     WHERE surveyor.id = $1
+                     LIMIT 1
+                  ),
+                  (
+                    SELECT lead_assignment.user_id
+                      FROM user_district_assignments lead_assignment
+                      JOIN users lead ON lead.id = lead_assignment.user_id AND lead.is_active
+                      JOIN roles lead_role ON lead_role.id = lead.role_id AND lead_role.code = 'SUPERVISOR'
+                     WHERE lead_assignment.district_id = unit.district_id
+                       AND lead_assignment.assignment_role = 'SUPERVISOR'
+                       AND lead_assignment.is_active
+                     ORDER BY lead_assignment.valid_from, lead_assignment.user_id
+                     LIMIT 1
+                  )
+                ) AS assigned_supervisor_id
+           FROM industrial_units unit
+          WHERE unit.id = $2
+            AND unit.district_id IS NOT NULL
+            AND ${scope.where}`, [surveyorId, unitId, ...scope.parameters]);
+        if (!rows[0]) {
+            throw new common_1.ForbiddenException('This survey district is not assigned to your account. Choose an assigned district before syncing.');
+        }
+        return rows[0];
     }
 };
 exports.SyncService = SyncService;

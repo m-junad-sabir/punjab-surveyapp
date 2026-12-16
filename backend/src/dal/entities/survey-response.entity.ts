@@ -23,6 +23,9 @@ export class SurveyResponse {
   @Column({ type: 'uuid' })
   surveyor_id: string;
 
+  @Column({ type: 'integer', nullable: true })
+  district_id: number | null;
+
   @Column({ length: 100, nullable: true })
   device_id: string;
 

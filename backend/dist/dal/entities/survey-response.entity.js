@@ -35,6 +35,10 @@ __decorate([
     __metadata("design:type", String)
 ], SurveyResponse.prototype, "surveyor_id", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'integer', nullable: true }),
+    __metadata("design:type", Number)
+], SurveyResponse.prototype, "district_id", void 0);
+__decorate([
     (0, typeorm_1.Column)({ length: 100, nullable: true }),
     __metadata("design:type", String)
 ], SurveyResponse.prototype, "device_id", void 0);

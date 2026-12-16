@@ -100,9 +100,12 @@ let AuthService = AuthService_1 = class AuthService {
          JOIN role_permissions rp ON rp.permission_id = p.id
         WHERE rp.role_id = $1`, [user.role_id]);
         const permissionsQueryMs = perf_hooks_1.performance.now() - permissionsStartedAt;
+        const districtsStartedAt = perf_hooks_1.performance.now();
+        const districts = await this.listAssignedDistricts(user.id);
+        const districtsQueryMs = perf_hooks_1.performance.now() - districtsStartedAt;
         const loginWarmth = this.firstSuccessfulLogin ? 'first-after-startup' : 'warm';
         this.firstSuccessfulLogin = false;
-        this.logger.log(`${loginWarmth} login database query timings: user lookup=${userLookupMs.toFixed(1)} ms, permissions=${permissionsQueryMs.toFixed(1)} ms.`);
+        this.logger.log(`${loginWarmth} login database query timings: user lookup=${userLookupMs.toFixed(1)} ms, permissions=${permissionsQueryMs.toFixed(1)} ms, districts=${districtsQueryMs.toFixed(1)} ms.`);
         const permissions = rows.map((r) => r.code);
         const payload = {
             sub: user.id,
@@ -121,12 +124,48 @@ let AuthService = AuthService_1 = class AuthService {
                 user_id: user.id,
                 username: user.username,
                 full_name: user.full_name,
+                role_code: user.role?.code ?? '',
                 role_name: user.role?.name ?? '',
                 permissions,
-                districts: [],
+                districts,
                 must_change_password: user.must_change_password,
             },
         };
+    }
+    async getCurrentUser(userId) {
+        const user = await this.userRepo.findOne({
+            where: { id: userId },
+            relations: ['role'],
+        });
+        if (!user || !user.is_active) {
+            throw new common_1.UnauthorizedException('User account is inactive or no longer exists.');
+        }
+        const [permissionRows, districts] = await Promise.all([
+            this.dataSource.query(`SELECT permission.code
+           FROM permissions permission
+           JOIN role_permissions role_permission
+             ON role_permission.permission_id = permission.id
+          WHERE role_permission.role_id = $1`, [user.role_id]),
+            this.listAssignedDistricts(user.id),
+        ]);
+        return {
+            user_id: user.id,
+            username: user.username,
+            full_name: user.full_name,
+            role_code: user.role?.code ?? '',
+            role_name: user.role?.name ?? '',
+            permissions: permissionRows.map((row) => row.code),
+            districts,
+            must_change_password: user.must_change_password,
+        };
+    }
+    listAssignedDistricts(userId) {
+        return this.dataSource.query(`SELECT DISTINCT district.id, district.code, district.name
+         FROM user_district_assignments assignment
+         JOIN districts district ON district.id = assignment.district_id
+        WHERE assignment.user_id = $1
+          AND assignment.is_active
+        ORDER BY district.name, district.id`, [userId]);
     }
     async listUsers() {
         const users = await this.userRepo.find({

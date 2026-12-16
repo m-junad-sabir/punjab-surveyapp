@@ -138,7 +138,7 @@ export class AuthController {
    */
   @Get('me')
   @UseGuards(RbacGuard)
-  async me(@CurrentUser() user: any) {
-    return user;
+  async me(@CurrentUser() user: { user_id: string }) {
+    return this.authService.getCurrentUser(user.user_id);
   }
 }

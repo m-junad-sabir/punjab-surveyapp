@@ -179,6 +179,9 @@ describe('Section D sync and persisted totals', () => {
           ids.includes(question.id) || question.question_code === 'D_EMPLOYMENT' || question.question_code === 'D_SKILLS');
       }
       if (sql.includes("lt.code = 'SKILL_LEVEL'")) return levels;
+      if (sql.includes('unit.district_id IS NOT NULL')) {
+        return [{ district_id: 1, assigned_supervisor_id: 'supervisor-id' }];
+      }
       if (sql.includes('SELECT unit.unit_code')) return [{
         unit_code: null, mapped_district_id: 1, short_code: 'LHE',
         district_name: 'Lahore', psic_code: '1311', psic_class_text: null,

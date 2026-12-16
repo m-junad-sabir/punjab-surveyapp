@@ -50,10 +50,10 @@ let IndustrialUnitController = class IndustrialUnitController {
         return this.unitService.findOne(id, user);
     }
     async approve(id, body, user) {
-        return this.unitService.approveUnit(id, user.user_id, body);
+        return this.unitService.approveUnit(id, user, body);
     }
     async reject(id, body, user) {
-        return this.unitService.rejectUnit(id, user.user_id, body);
+        return this.unitService.rejectUnit(id, user, body);
     }
 };
 exports.IndustrialUnitController = IndustrialUnitController;

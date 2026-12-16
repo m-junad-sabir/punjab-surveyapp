@@ -14,6 +14,7 @@ describe('Section B sync', () => {
   function setup(
     status: 'RUNNING' | 'PERM_CLOSED',
     existing: Partial<SurveyResponse> | null = null,
+    isAssigned = true,
   ) {
     const query = jest.fn(async (sql: string, parameters?: unknown[]) => {
       if (sql.includes('SELECT q.id, q.question_code')) {
@@ -22,6 +23,9 @@ describe('Section B sync', () => {
       }
       if (sql.includes("lt.code = 'OPERATION_STATUS'")) return [{ code: status }];
       if (sql.includes("lt.code = 'DAILY_HOURS'")) return [{ id: 21 }];
+      if (sql.includes('unit.district_id IS NOT NULL')) {
+        return isAssigned ? [{ district_id: 1, assigned_supervisor_id: 'supervisor-id' }] : [];
+      }
       if (sql.includes('SELECT unit.unit_code')) return [{
         unit_code: null,
         mapped_district_id: 1,
@@ -95,7 +99,7 @@ describe('Section B sync', () => {
   });
 
   it('saves the operating branch with selected months and working schedule', async () => {
-    const { service, query, payload } = setup('RUNNING');
+    const { service, query, payload, trx } = setup('RUNNING');
     const result = await service.syncBatch(payload([
       { question_id: 1, answer_value: 10 },
       { question_id: 2, answer_value: { operating_months: [1, 2, 12] } },
@@ -110,6 +114,25 @@ describe('Section B sync', () => {
     expect(result.results[0].status).toBe('synced');
     const operationInsert = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO sec_b_operations'));
     expect(operationInsert?.[1]).toEqual(['response-id', [1, 2, 12], 10, null, 21, 7, 7, 12]);
+    const savedResponse = trx.save.mock.calls.find(([entity]) => entity === SurveyResponse)?.[1];
+    expect(savedResponse).toMatchObject({
+      district_id: 1,
+      assigned_supervisor_id: 'supervisor-id',
+    });
+  });
+
+  it('refuses to sync a survey outside the surveyor’s active district assignments', async () => {
+    const { service, trx, payload } = setup('RUNNING', null, false);
+
+    const result = await service.syncBatch(payload([
+      { question_id: 1, answer_value: 10 },
+    ]));
+
+    expect(result.results[0]).toMatchObject({
+      status: 'failed',
+      message: expect.stringContaining('not assigned to your account'),
+    });
+    expect(trx.save).not.toHaveBeenCalled();
   });
 
   it('stores the existing six-day default for a blank operating schedule', async () => {

@@ -125,8 +125,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const verifyCachedSession = async () => {
       if (!navigator.onLine || localStorage.getItem(TOKEN_KEY) !== cachedToken) return;
       try {
-        await api.auth.me();
-        if (active) setSessionWarning('');
+        const profile = await api.auth.me();
+        if (
+          active &&
+          localStorage.getItem(TOKEN_KEY) === cachedToken &&
+          profile.user_id === user.user_id
+        ) {
+          const updatedUser = { ...user, ...profile };
+          localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
+          setUser(updatedUser);
+          setSessionWarning('');
+        }
       } catch {
         if (active && localStorage.getItem(TOKEN_KEY) === cachedToken) {
           setSessionWarning('Could not verify the cached session. The saved account remains available; reconnect to verify access.');

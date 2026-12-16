@@ -19,6 +19,11 @@ export interface ChangePasswordDto {
     current_password: string;
     new_password: string;
 }
+export interface AssignedDistrict {
+    id: number;
+    code: string;
+    name: string;
+}
 export declare class AuthService {
     private readonly userRepo;
     private readonly dataSource;
@@ -43,6 +48,8 @@ export declare class AuthService {
         access_token: string;
         user: object;
     }>;
+    getCurrentUser(userId: string): Promise<object>;
+    private listAssignedDistricts;
     listUsers(): Promise<object[]>;
     setActiveStatus(userId: string, isActive: boolean): Promise<{
         message: string;

@@ -2,6 +2,20 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-16 — Workplan 4 Phase 8: district-based user hierarchy
+
+### Added
+
+- Added district assignment history for supervisors and surveyors, with admin and supervisor assignment-management APIs plus district team and progress endpoints.
+- Login and `/auth/me` now return assigned districts. Sync validates the surveyor's assignment and stores the response district and its assigned supervisor.
+- Scoped supervisor unit/review and attachment access to active district assignments; added assigned-district-first selection in the survey form.
+- Added migration 20 and updated the fresh-install schema for district assignments and response district scope.
+
+### Validation
+
+- Backend type-check and production build passed; all 20 Jest suites passed (225 tests). Frontend type-check and production build passed; 76 of 77 frontend tests passed, with the existing login-branding assertion still failing.
+- Migration 20 has not been applied to a live database; initial user assignments still need to be populated by an administrator.
+
 ## 2026-12-16 — Workplan 4 Phase 7: performance and caching
 
 ### Added

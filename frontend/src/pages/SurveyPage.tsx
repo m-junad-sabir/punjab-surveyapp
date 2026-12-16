@@ -1299,7 +1299,9 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
   questionCode: string;
   industryTypeId: number | null;
 }) {
+  const { user } = useAuth();
   const map = value && typeof value === 'object' ? value : {};
+  const assignedDistrictIds = new Set((user?.districts ?? []).map((district) => district.id));
   const psicTextKeys: Record<string, string> = {
     psic_division_id: 'psic_division_text',
     psic_group_id: 'psic_group_text',
@@ -1345,6 +1347,12 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
           options = specificationOptions(options, machines, industryTypeId, map.machine_name, map[field.key]);
         } else if (questionCode === 'G_WEIGHTS_MEASURES' && field.key === 'equipment_unit_id') {
           options = equipmentUnitOptions(options, map.equipment_type_id, map[field.key]);
+        }
+        if (questionCode === 'A_LOCATION' && field.key === 'district_id' && assignedDistrictIds.size) {
+          options = [
+            ...options.filter((option) => assignedDistrictIds.has(option.id)),
+            ...options.filter((option) => !assignedDistrictIds.has(option.id)),
+          ];
         }
         if (questionCode === 'J_REINVESTMENT_AREA' && field.key === 'reinvestment_area_id') {
           options = options.map((option) => ({ ...option, requires_text: false }));
@@ -1407,6 +1415,17 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
             isSectionEfRecord(map.reinvestment_area_id)) {
           controlValue = map.reinvestment_area_id.other_text ?? '';
         }
+        const selectedDistrictId = questionCode === 'A_LOCATION' && field.key === 'district_id'
+          ? selectedOptionId(controlValue)
+          : null;
+        const districtAssignmentWarning = user?.role_code === 'SURVEYOR' &&
+          questionCode === 'A_LOCATION' &&
+          field.key === 'district_id' &&
+          (!assignedDistrictIds.size
+            ? 'No districts are assigned to your account. Contact an administrator; this survey cannot sync until you are assigned.'
+            : selectedDistrictId !== null && !assignedDistrictIds.has(selectedDistrictId)
+              ? 'This district is outside your assignments. The survey cannot sync unless you select an assigned district.'
+              : null);
         const isMonths = field.type === 'MONTHS';
         const fieldError = fieldFormatError(field, map[field.key]);
         const needsProductContext = field.reference === 'industry_products' &&
@@ -1492,6 +1511,11 @@ function FieldGroup({ fields, value, onChange, references, questionCode, industr
               <div className="alert alert-error" role="alert" style={{ marginTop: 6, padding: '7px 9px' }}>
                 {fieldError}
               </div>
+            )}
+            {districtAssignmentWarning && (
+              <small role="alert" style={{ display: 'block', marginTop: 6, color: 'var(--danger)' }}>
+                {districtAssignmentWarning}
+              </small>
             )}
             {needsProductContext && (
               <small style={{ display: 'block', marginTop: 4, color: 'var(--text-muted)' }}>

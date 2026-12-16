@@ -92,3 +92,47 @@ describe('Section L photo accuracy policy', () => {
     expect(insert?.[1][10]).toBe(250);
   });
 });
+
+describe('district-scoped photo access', () => {
+  const supervisor = {
+    user_id: 'supervisor-1',
+    role_code: 'SUPERVISOR',
+    permissions: ['SURVEY_CONFIRM'],
+  };
+
+  it("limits attachment downloads to the supervisor's assigned districts", async () => {
+    const query = jest.fn().mockResolvedValue([{
+      storage_path: 'district/photo.jpg',
+      surveyor_id: 'surveyor-1',
+      photo_type: photoTypes[0],
+    }]);
+    const read = jest.fn().mockResolvedValue(Buffer.from('photo'));
+    const service = new PhotoService(
+      { query } as unknown as DataSource,
+      { read } as unknown as PhotoStorageService,
+    );
+
+    await service.getAttachment(photoId, supervisor);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('scoped_assignment.assignment_role = $3'),
+      [photoId, 'supervisor-1', 'SUPERVISOR'],
+    );
+    expect(read).toHaveBeenCalledWith('district/photo.jpg');
+  });
+
+  it("limits unit attachment lists to the supervisor's assigned districts", async () => {
+    const query = jest.fn().mockResolvedValue([]);
+    const service = new PhotoService(
+      { query } as unknown as DataSource,
+      {} as PhotoStorageService,
+    );
+
+    await service.listUnitAttachments('unit-1', supervisor);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('scoped_assignment.assignment_role = $3'),
+      ['unit-1', 'supervisor-1', 'SUPERVISOR'],
+    );
+  });
+});

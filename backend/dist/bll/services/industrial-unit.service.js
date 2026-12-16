@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const industrial_unit_entity_1 = require("../../dal/entities/industrial-unit.entity");
+const district_scope_1 = require("../../common/utils/district-scope");
 const UNIT_PAGE_SIZE = 50;
 const MAX_UNIT_PAGE_SIZE = 100;
 const UNIT_STATUSES = ['PENDING', 'CONFIRMED', 'RETURNED', 'REJECTED'];
@@ -36,6 +37,7 @@ let IndustrialUnitService = class IndustrialUnitService {
         if (search && search.length > 100) {
             throw new common_1.BadRequestException('Search must be 100 characters or fewer.');
         }
+        const districtIds = await this.assignedDistrictIds(user);
         const ownerScope = this.canViewAllUnits(user) ? {} : { created_by: user.user_id };
         const matchingIds = search
             ? await this.dataSource.query(`SELECT unit.id
@@ -49,6 +51,7 @@ let IndustrialUnitService = class IndustrialUnitService {
             : null;
         const where = {
             ...ownerScope,
+            ...(districtIds === null ? {} : { district_id: (0, typeorm_2.In)(districtIds) }),
             ...(status ? { approval_status: status } : {}),
             ...(matchingIds ? { id: (0, typeorm_2.In)(matchingIds.map(({ id }) => id)) } : {}),
         };
@@ -82,7 +85,11 @@ let IndustrialUnitService = class IndustrialUnitService {
             response_code: responseCodeByUnit.get(unit.id) ?? null,
         }));
         const pendingCount = await this.unitRepo.count({
-            where: { ...ownerScope, approval_status: 'PENDING' },
+            where: {
+                ...ownerScope,
+                ...(districtIds === null ? {} : { district_id: (0, typeorm_2.In)(districtIds) }),
+                approval_status: 'PENDING',
+            },
         });
         return {
             items,
@@ -104,9 +111,12 @@ let IndustrialUnitService = class IndustrialUnitService {
         return parsed;
     }
     async findOne(unitId, user) {
-        const where = user && !this.canViewAllUnits(user)
-            ? { id: unitId, created_by: user.user_id }
-            : { id: unitId };
+        const districtIds = user ? await this.assignedDistrictIds(user) : null;
+        const where = {
+            id: unitId,
+            ...(user && !this.canViewAllUnits(user) ? { created_by: user.user_id } : {}),
+            ...(districtIds === null ? {} : { district_id: (0, typeorm_2.In)(districtIds) }),
+        };
         const unit = await this.unitRepo.findOne({ where });
         if (!unit)
             throw new common_1.NotFoundException(`Industrial unit ${unitId} not found`);
@@ -118,22 +128,45 @@ let IndustrialUnitService = class IndustrialUnitService {
         return { ...unit, response_code: responseRows[0]?.response_code ?? null };
     }
     canViewAllUnits(user) {
-        return (user.permissions ?? []).some((permission) => ['SURVEY_CONFIRM', 'SURVEY_VIEW_ALL', 'USER_CREATE'].includes(permission));
+        return user.role_code === 'ADMIN' || user.role_code === 'SUPERVISOR';
     }
-    async approveUnit(unitId, supervisorId, dto = {}) {
+    async assignedDistrictIds(user) {
+        if (user.role_code === 'ADMIN')
+            return null;
+        const scope = (0, district_scope_1.scopeByDistricts)(user, 'district.id');
+        const rows = await this.dataSource.query(`SELECT district.id
+         FROM districts district
+        WHERE ${scope.where}`, scope.parameters);
+        return rows.map(({ id }) => id);
+    }
+    async approveUnit(unitId, actor, dto = {}) {
+        const supervisorId = actor.user_id;
         return this.dataSource.transaction(async (manager) => {
-            const units = await manager.query('SELECT id, name, approval_status FROM industrial_units WHERE id = $1 FOR UPDATE', [unitId]);
+            const scope = (0, district_scope_1.scopeByDistricts)(actor, 'unit.district_id', 2);
+            const units = await manager.query(`SELECT unit.id, unit.name, unit.approval_status
+           FROM industrial_units unit
+          WHERE unit.id = $1
+            AND ${scope.where}
+          FOR UPDATE`, [unitId, ...scope.parameters]);
             const unit = units[0];
             if (!unit)
                 throw new common_1.NotFoundException(`Industrial unit ${unitId} not found`);
             if (unit.approval_status !== 'PENDING') {
                 throw new common_1.BadRequestException('Only pending industrial units can be approved.');
             }
-            const responses = await manager.query(`SELECT id, revision FROM survey_responses
-          WHERE unit_id = $1
-            AND status IN ('PENDING_CONFIRMATION', 'SUBMITTED')
-            AND ($2::uuid IS NULL OR id = $2)
-          FOR UPDATE`, [unitId, dto.response_id ?? null]);
+            const responses = await manager.query(`SELECT response.id, response.revision
+           FROM survey_responses response
+           JOIN industrial_units unit ON unit.id = response.unit_id
+          WHERE response.unit_id = $1
+            AND response.district_id = unit.district_id
+            AND response.status IN ('PENDING_CONFIRMATION', 'SUBMITTED')
+            AND ($2::uuid IS NULL OR response.id = $2)
+            AND ${(0, district_scope_1.scopeByDistricts)(actor, 'response.district_id', 3).where}
+          FOR UPDATE`, [
+                unitId,
+                dto.response_id ?? null,
+                ...(0, district_scope_1.scopeByDistricts)(actor, 'response.district_id', 3).parameters,
+            ]);
             if (dto.response_id && !responses.length) {
                 throw new common_1.NotFoundException('Pending survey response not found for this industrial unit.');
             }
@@ -157,7 +190,8 @@ let IndustrialUnitService = class IndustrialUnitService {
             return { message: `Unit "${unit.name}" approved.` };
         });
     }
-    async rejectUnit(unitId, supervisorId, dto = {}) {
+    async rejectUnit(unitId, actor, dto = {}) {
+        const supervisorId = actor.user_id;
         const reason = typeof dto?.remarks === 'string' ? dto.remarks.trim() : '';
         if (reason.length < 10) {
             throw new common_1.BadRequestException('A rejection reason of at least 10 characters is required.');
@@ -166,18 +200,31 @@ let IndustrialUnitService = class IndustrialUnitService {
             throw new common_1.BadRequestException('Section code must be a valid survey section.');
         }
         return this.dataSource.transaction(async (manager) => {
-            const units = await manager.query('SELECT id, name, approval_status FROM industrial_units WHERE id = $1 FOR UPDATE', [unitId]);
+            const scope = (0, district_scope_1.scopeByDistricts)(actor, 'unit.district_id', 2);
+            const units = await manager.query(`SELECT unit.id, unit.name, unit.approval_status
+           FROM industrial_units unit
+          WHERE unit.id = $1
+            AND ${scope.where}
+          FOR UPDATE`, [unitId, ...scope.parameters]);
             const unit = units[0];
             if (!unit)
                 throw new common_1.NotFoundException(`Industrial unit ${unitId} not found`);
             if (unit.approval_status !== 'PENDING') {
                 throw new common_1.BadRequestException('Only pending industrial units can be returned.');
             }
-            const responses = await manager.query(`SELECT id, revision FROM survey_responses
-          WHERE unit_id = $1
-            AND status IN ('PENDING_CONFIRMATION', 'SUBMITTED')
-            AND ($2::uuid IS NULL OR id = $2)
-          FOR UPDATE`, [unitId, dto.response_id ?? null]);
+            const responses = await manager.query(`SELECT response.id, response.revision
+           FROM survey_responses response
+           JOIN industrial_units unit ON unit.id = response.unit_id
+          WHERE response.unit_id = $1
+            AND response.district_id = unit.district_id
+            AND response.status IN ('PENDING_CONFIRMATION', 'SUBMITTED')
+            AND ($2::uuid IS NULL OR response.id = $2)
+            AND ${(0, district_scope_1.scopeByDistricts)(actor, 'response.district_id', 3).where}
+          FOR UPDATE`, [
+                unitId,
+                dto.response_id ?? null,
+                ...(0, district_scope_1.scopeByDistricts)(actor, 'response.district_id', 3).parameters,
+            ]);
             if (dto.response_id && !responses.length) {
                 throw new common_1.NotFoundException('Pending survey response not found for this industrial unit.');
             }

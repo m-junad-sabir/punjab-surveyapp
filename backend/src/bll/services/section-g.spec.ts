@@ -373,6 +373,9 @@ describe('Section G sync', () => {
         unit_code: null, mapped_district_id: 1, short_code: 'LHE',
         district_name: 'Lahore', psic_code: '1311', psic_class_text: null,
       }];
+      if (sql.includes('unit.district_id IS NOT NULL')) {
+        return [{ district_id: 1, assigned_supervisor_id: 'supervisor-id' }];
+      }
       if (sql.includes("nextval('industrial_unit_code_seq')")) return [{ sequence_no: '1' }];
       if (sql.includes('UPDATE industrial_units SET unit_code')) return [{ unit_code: 'PIU_1311_LHE_00001' }];
       if (sql.includes("nextval('survey_response_code_seq')")) return [{ sequence_no: 1 }];

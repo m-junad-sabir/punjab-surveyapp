@@ -99,7 +99,7 @@ export const api = {
      * GET /auth/me
      * Returns current user from JWT — any authenticated user.
      */
-    me: () => request<any>('GET', '/auth/me'),
+    me: () => request<User>('GET', '/auth/me'),
   },
 
   // ── Survey Form ─────────────────────────────────────────────

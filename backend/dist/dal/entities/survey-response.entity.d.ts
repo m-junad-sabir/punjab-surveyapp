@@ -4,6 +4,7 @@ export declare class SurveyResponse {
     form_id: number;
     unit_id: string;
     surveyor_id: string;
+    district_id: number | null;
     device_id: string;
     gps_lat: number;
     gps_lng: number;

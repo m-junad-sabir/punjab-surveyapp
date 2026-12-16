@@ -28,6 +28,7 @@ import { IndustrialUnitService } from './bll/services/industrial-unit.service';
 import { PhotoService }          from './bll/services/photo.service';
 import { PhotoStorageService }   from './bll/services/photo-storage.service';
 import { SurveyResponseService } from './bll/services/survey-response.service';
+import { DistrictAssignmentService } from './bll/services/district-assignment.service';
 
 // ─── Controllers ──────────────────────────────────────────────────────────────
 import { AuthController }           from './controllers/auth.controller';
@@ -35,6 +36,7 @@ import { SurveyFormController }     from './controllers/survey-form.controller';
 import { AttachmentController, SyncController } from './controllers/sync.controller';
 import { IndustrialUnitController } from './controllers/industrial-unit.controller';
 import { SurveyResponseController } from './controllers/survey-response.controller';
+import { DistrictAssignmentController } from './controllers/district-assignment.controller';
 
 const databaseLogger = new Logger('Database');
 
@@ -86,6 +88,7 @@ const databaseLogger = new Logger('Database');
     AttachmentController,
     IndustrialUnitController,
     SurveyResponseController,
+    DistrictAssignmentController,
   ],
 
   providers: [
@@ -96,6 +99,7 @@ const databaseLogger = new Logger('Database');
     PhotoService,
     PhotoStorageService,
     SurveyResponseService,
+    DistrictAssignmentService,
   ],
 })
 export class AppModule {}

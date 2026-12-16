@@ -57,7 +57,7 @@ let AuthController = class AuthController {
         return this.authService.setActiveStatus(userId, body.is_active);
     }
     async me(user) {
-        return user;
+        return this.authService.getCurrentUser(user.user_id);
     }
 };
 exports.AuthController = AuthController;

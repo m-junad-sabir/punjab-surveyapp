@@ -1,12 +1,12 @@
 import { Repository, DataSource } from 'typeorm';
 import { IndustrialUnit } from '../../dal/entities/industrial-unit.entity';
+import { DistrictScopeUser } from '../../common/utils/district-scope';
 export interface ApproveRejectDto {
     response_id?: string;
     remarks?: string;
     section_code?: string;
 }
-export interface IndustrialUnitListUser {
-    user_id: string;
+export interface IndustrialUnitListUser extends DistrictScopeUser {
     permissions?: string[];
 }
 export interface IndustrialUnitPage {
@@ -28,10 +28,11 @@ export declare class IndustrialUnitService {
     private parsePositiveInteger;
     findOne(unitId: string, user?: IndustrialUnitListUser): Promise<IndustrialUnitListItem>;
     private canViewAllUnits;
-    approveUnit(unitId: string, supervisorId: string, dto?: ApproveRejectDto): Promise<{
+    private assignedDistrictIds;
+    approveUnit(unitId: string, actor: IndustrialUnitListUser, dto?: ApproveRejectDto): Promise<{
         message: string;
     }>;
-    rejectUnit(unitId: string, supervisorId: string, dto?: ApproveRejectDto): Promise<{
+    rejectUnit(unitId: string, actor: IndustrialUnitListUser, dto?: ApproveRejectDto): Promise<{
         message: string;
     }>;
 }
