@@ -6,7 +6,7 @@ import { useSurvey } from '../context/SurveyContext';
 import { useAuth }   from '../context/AuthContext';
 import { deletePhoto, getPhoto, savePhoto, saveResponse, getResponse } from '../lib/db';
 import { getDeviceId } from '../lib/deviceId';
-import { AUTOSAVE_INTERVAL_MS, DraftSaver } from '../lib/draftSaver';
+import { AUTOSAVE_INTERVAL_MS, DebouncedTask, DraftSaver } from '../lib/draftSaver';
 import { downloadSurveyPdf } from '../lib/surveyPdf';
 import { areAllOptionsSelected, toggleAllOptions } from '../lib/optionSelection';
 import { fieldFormatError, questionFormatError } from '../lib/surveyValidation';
@@ -2109,12 +2109,17 @@ export default function SurveyPage() {
     rejectedByName?: string | null;
     rejectedAt?: string | null;
     rejectionSectionCode?: string | null;
+    currentSectionCode?: string | null;
+    scrollPosition?: number;
   }>({ startedAt, createdAt: startedAt });
   const answersRef = useRef(answers);
   const saverRef = useRef(new DraftSaver<OfflineResponse>(saveResponse));
+  const debouncedSaveRef = useRef<DebouncedTask | null>(null);
+  if (!debouncedSaveRef.current) debouncedSaveRef.current = new DebouncedTask();
   const savingRef = useRef(false);
   const exclusiveSaveRef = useRef(false);
   const topRef = useRef<HTMLDivElement>(null);
+  const restoreViewRef = useRef(false);
 
   const buildResponse = useCallback((status: 'draft' | 'pending_sync'): OfflineResponse => {
     if (!form || !user?.user_id) throw new Error('The survey form or account is unavailable.');
@@ -2155,6 +2160,8 @@ export default function SurveyPage() {
       rejected_by_name: metadataRef.current.rejectedByName,
       rejected_at: metadataRef.current.rejectedAt,
       rejection_section_code: metadataRef.current.rejectionSectionCode,
+      current_section_code: metadataRef.current.currentSectionCode,
+      scroll_position: metadataRef.current.scrollPosition,
     };
   }, [form, responseId, user?.user_id]);
 
@@ -2172,6 +2179,25 @@ export default function SurveyPage() {
     }
   }, [buildResponse]);
 
+  const scheduleDebouncedSave = useCallback(() => {
+    debouncedSaveRef.current?.schedule(() => {
+      if (!exclusiveSaveRef.current && saverRef.current.dirty) {
+        void save('draft').catch(() => {});
+      }
+    });
+  }, [save]);
+
+  const markViewStateChanged = useCallback((sectionCode: string, scrollPosition: number) => {
+    const current = metadataRef.current;
+    const nextScrollPosition = Math.max(0, Math.round(scrollPosition));
+    if (current.currentSectionCode === sectionCode && current.scrollPosition === nextScrollPosition) return;
+    current.currentSectionCode = sectionCode;
+    current.scrollPosition = nextScrollPosition;
+    saverRef.current.changed();
+    setDirty(true);
+    scheduleDebouncedSave();
+  }, [scheduleDebouncedSave]);
+
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     saverRef.current.dirty && currentLocation.pathname !== nextLocation.pathname,
   );
@@ -2183,14 +2209,40 @@ export default function SurveyPage() {
     };
     const timer = window.setInterval(autosave, AUTOSAVE_INTERVAL_MS);
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') autosave();
+      if (document.visibilityState === 'hidden') {
+        debouncedSaveRef.current?.cancel();
+        autosave();
+      }
+    };
+    const onPageHide = () => {
+      debouncedSaveRef.current?.cancel();
+      autosave();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, [form, existingResponseLoaded, ownerMismatch, save]);
+
+  useEffect(() => {
+    if (!form || !existingResponseLoaded || ownerMismatch) return;
+    const container = topRef.current?.closest<HTMLElement>('.page-scroll');
+    const sectionCode = form.sections[currentSection]?.section_code;
+    if (!container || !sectionCode) return;
+
+    if (!metadataRef.current.currentSectionCode) {
+      metadataRef.current.currentSectionCode = sectionCode;
+      metadataRef.current.scrollPosition = 0;
+    }
+    const onScroll = () => markViewStateChanged(sectionCode, container.scrollTop);
+    container.addEventListener('scroll', onScroll, { passive: true });
+    return () => container.removeEventListener('scroll', onScroll);
+  }, [currentSection, existingResponseLoaded, form, markViewStateChanged, ownerMismatch]);
+
+  useEffect(() => () => debouncedSaveRef.current?.cancel(), []);
 
   useEffect(() => {
     if (!dirty && !saving) return;
@@ -2204,6 +2256,7 @@ export default function SurveyPage() {
   }, [dirty, saving]);
 
   useEffect(() => registerSessionEndSave(async () => {
+    debouncedSaveRef.current?.cancel();
     try {
       while (saverRef.current.dirty) await save('draft');
     } catch (error) {
@@ -2213,6 +2266,16 @@ export default function SurveyPage() {
   }), [registerSessionEndSave, save]);
 
   useLayoutEffect(() => {
+    if (!form || !existingResponseLoaded) return;
+    if (restoreViewRef.current) {
+      const container = topRef.current?.closest<HTMLElement>('.page-scroll');
+      container?.scrollTo({
+        top: metadataRef.current.scrollPosition ?? 0,
+        behavior: 'auto',
+      });
+      restoreViewRef.current = false;
+      return;
+    }
     scrollSurveyToTop(topRef.current);
   }, [currentSection, form, existingResponseLoaded, location.key]);
 
@@ -2247,7 +2310,15 @@ export default function SurveyPage() {
         rejectedByName: r.rejected_by_name,
         rejectedAt: r.rejected_at,
         rejectionSectionCode: r.rejection_section_code,
+        currentSectionCode: r.current_section_code,
+        scrollPosition: r.scroll_position ?? 0,
       };
+      restoreViewRef.current = true;
+      if (r.current_section_code && !new URLSearchParams(window.location.search).has('section')) {
+        const restoredParams = new URLSearchParams(window.location.search);
+        restoredParams.set('section', r.current_section_code);
+        setSearchParams(restoredParams, { replace: true });
+      }
       if (r.rejection_reason) {
         setRejection({
           reason: r.rejection_reason,
@@ -2259,7 +2330,7 @@ export default function SurveyPage() {
       answersRef.current = map;
       setAnswers(map);
     }).catch(() => setOwnerMismatch(true)).finally(() => setExistingResponseLoaded(true));
-  }, [id, user?.user_id]);
+  }, [id, setSearchParams, user?.user_id]);
 
   useEffect(() => {
     if (!form || !existingResponseLoaded) return;
@@ -2291,6 +2362,7 @@ export default function SurveyPage() {
     saverRef.current.changed();
     setDirty(true);
     setAnswers(cleanedAnswers);
+    scheduleDebouncedSave();
     setErrors((previous) => {
       const remaining = { ...previous };
       delete remaining[qid];
@@ -2301,7 +2373,7 @@ export default function SurveyPage() {
       }
       return remaining;
     });
-  }, [form]);
+  }, [form, scheduleDebouncedSave]);
 
   if (ownerMismatch) {
     return (
@@ -2522,6 +2594,7 @@ export default function SurveyPage() {
 
   const scrollTop = () => scrollSurveyToTop(topRef.current);
   const setCurrentSection = (index: number) => {
+    markViewStateChanged(form.sections[index].section_code, 0);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('section', form.sections[index].section_code);
     setSearchParams(nextParams);
@@ -2562,6 +2635,7 @@ export default function SurveyPage() {
       ));
       return;
     }
+    debouncedSaveRef.current?.cancel();
     savingRef.current = true;
     exclusiveSaveRef.current = true;
     setSaving(true);

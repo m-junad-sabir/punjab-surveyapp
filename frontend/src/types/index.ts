@@ -183,6 +183,8 @@ export interface OfflineResponse {
   rejected_by_name?: string | null;
   rejected_at?:   string | null;
   rejection_section_code?: string | null;
+  current_section_code?: string | null;
+  scroll_position?: number;
 }
 
 // ── Industrial Unit (matches industrial_units table) ─────────

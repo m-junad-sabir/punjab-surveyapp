@@ -14,7 +14,7 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 export default function Layout() {
-  const { user, hasPermission } = useAuth();
+  const { user, hasPermission, sessionWarning } = useAuth();
   const { pendingCount, isOnline } = useSurvey();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -96,6 +96,17 @@ export default function Layout() {
             alt="NESPAK"
             style={{ width: 40, height: 28, objectFit: 'contain' }}
           />
+        </div>
+      )}
+
+      {sessionWarning && (
+        <div role="status" style={{
+          padding: '8px 12px',
+          color: 'var(--text)',
+          background: 'var(--warning-bg, #fff4d6)',
+          fontSize: 12,
+        }}>
+          {sessionWarning}
         </div>
       )}
 

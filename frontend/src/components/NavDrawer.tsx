@@ -36,7 +36,13 @@ function formatBytes(bytes: number | undefined): string {
 }
 
 export default function NavDrawer({ open, onClose }: Props) {
-  const { user, hasPermission, logout } = useAuth();
+  const {
+    user,
+    hasPermission,
+    logout,
+    storagePersistence,
+    storagePersistenceError,
+  } = useAuth();
   const { form, clearCachedForm } = useSurvey();
   const navigate = useNavigate();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -53,6 +59,14 @@ export default function NavDrawer({ open, onClose }: Props) {
   const [storageUsage, setStorageUsage] = useState('Checking…');
   const [storageError, setStorageError] = useState('');
   const [signOutError, setSignOutError] = useState('');
+
+  const storagePersistenceLabel = {
+    checking: 'Checking…',
+    granted: 'Protected from automatic cleanup',
+    'not-granted': 'Not protected from automatic cleanup',
+    unavailable: 'Unavailable in this browser',
+    error: 'Unable to check',
+  }[storagePersistence];
 
   const refreshStorageUsage = useCallback(async () => {
     if (!navigator.storage?.estimate) {
@@ -264,6 +278,11 @@ export default function NavDrawer({ open, onClose }: Props) {
               <strong>{storageUsage}</strong>
             </div>
             {storageError && <p className="form-error" role="alert">{storageError}</p>}
+            <div className="nav-drawer-setting">
+              <span>Persistent storage</span>
+              <strong>{storagePersistenceLabel}</strong>
+            </div>
+            {storagePersistenceError && <p className="form-error" role="alert">{storagePersistenceError}</p>}
 
             <details
               className="nav-drawer-password"

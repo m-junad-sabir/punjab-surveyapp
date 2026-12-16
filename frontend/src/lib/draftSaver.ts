@@ -1,4 +1,24 @@
 export const AUTOSAVE_INTERVAL_MS = 10_000;
+export const DRAFT_SAVE_DEBOUNCE_MS = 800;
+
+export class DebouncedTask {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly delayMs = DRAFT_SAVE_DEBOUNCE_MS) {}
+
+  schedule(task: () => void): void {
+    this.cancel();
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      task();
+    }, this.delayMs);
+  }
+
+  cancel(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}
 
 export class DraftSaver<T> {
   private revision = 0;

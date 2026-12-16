@@ -2,6 +2,19 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-16 — Workplan 4 Phase 6: session and content safety
+
+### Added
+
+- Draft changes now save 800 ms after the last edit and on `pagehide`, while retaining the 10-second and page-hidden safeguards.
+- Drafts now retain the active questionnaire section and scroll position and restore them when reopened.
+- The app requests persistent browser storage after sign-in and displays whether the browser granted it in Settings.
+- Cached sign-in remains immediately available at startup while the saved token is checked in the background; verification errors are shown without discarding the offline session.
+
+### Validation
+
+- Frontend TypeScript check and production build passed. The focused draft-saving and survey-page tests passed (7 tests). The full frontend suite passed 76 of 77 tests; its only failure is the existing login-branding assertion that conflicts with the rendered login logos.
+
 ## 2026-12-16 — Workplan 4 Phase 5: formal IDs
 
 ### Added
