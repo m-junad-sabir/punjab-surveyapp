@@ -69,8 +69,40 @@ CREATE TABLE districts (
   division_id integer NOT NULL REFERENCES divisions(id),
   code varchar(10) NOT NULL UNIQUE,
   name varchar(80) NOT NULL,
+  short_code char(3) CHECK (short_code IS NULL OR btrim(short_code::text) ~ '^[A-Z]{3}$'),
   geom geometry(MultiPolygon,4326)
 );
+
+CREATE UNIQUE INDEX idx_districts_short_code_unique ON districts (short_code);
+
+CREATE TABLE user_district_assignments (
+  id bigserial NOT NULL PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  district_id integer NOT NULL REFERENCES districts(id) ON DELETE RESTRICT,
+  assignment_role varchar(20) NOT NULL
+    CHECK (assignment_role IN ('SUPERVISOR', 'SURVEYOR')),
+  supervisor_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  assigned_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  valid_from timestamptz NOT NULL DEFAULT now(),
+  valid_to timestamptz,
+  is_active boolean NOT NULL DEFAULT true,
+  CONSTRAINT user_district_assignments_supervisor_role_check
+    CHECK (assignment_role = 'SURVEYOR' OR supervisor_id IS NULL),
+  CONSTRAINT user_district_assignments_validity_check
+    CHECK (valid_to IS NULL OR valid_to >= valid_from),
+  CONSTRAINT user_district_assignments_active_validity_check
+    CHECK (NOT is_active OR valid_to IS NULL)
+);
+
+CREATE UNIQUE INDEX idx_user_district_assignments_active_user_district
+  ON user_district_assignments (user_id, district_id)
+  WHERE is_active;
+CREATE INDEX idx_user_district_assignments_active_district_role
+  ON user_district_assignments (district_id, assignment_role)
+  WHERE is_active;
+CREATE INDEX idx_user_district_assignments_active_supervisor
+  ON user_district_assignments (supervisor_id, district_id)
+  WHERE is_active AND supervisor_id IS NOT NULL;
 
 -- Fourth level. Filtered by the chosen district.
 CREATE TABLE tehsils (
@@ -236,10 +268,14 @@ CREATE TABLE industrial_clusters (
   geom geometry(MultiPolygon,4326)
 );
 
+CREATE SEQUENCE industrial_unit_code_seq AS integer;
+
 -- Master list of establishments. All of Section A lives here.
 CREATE TABLE industrial_units (
   id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
-  unit_code varchar(30) UNIQUE,
+  unit_code varchar(30) UNIQUE
+    CONSTRAINT industrial_units_unit_code_format_check
+    CHECK (unit_code IS NULL OR unit_code ~ '^PIU_[0-9A-Z]{1,6}_[A-Z]{3}_[0-9]{5,}$'),
   name text NOT NULL,
   establishment_year smallint CHECK (establishment_year BETWEEN 1800 AND 2100),
   location geometry(Point,4326),
@@ -309,25 +345,48 @@ CREATE TABLE unit_associated_establishments (
 
 -- ===== M6: Survey Capture & Approval =====
 -- One survey visit to one establishment. Hub table: every section hangs off this.
+CREATE SEQUENCE survey_response_code_seq;
+
 CREATE TABLE survey_responses (
   id uuid NOT NULL PRIMARY KEY,
+  response_code varchar(12)
+    CONSTRAINT survey_responses_response_code_format_check
+    CHECK (response_code IS NULL OR response_code ~ '^PIS_[0-9]{5,}$'),
   form_id integer NOT NULL REFERENCES survey_forms(id),
   unit_id uuid NOT NULL REFERENCES industrial_units(id),
   surveyor_id uuid NOT NULL REFERENCES users(id),
+  district_id integer REFERENCES districts(id),
   device_id varchar(100),
   gps_lat numeric(9,6),
   gps_lng numeric(9,6),
   gps_accuracy_m numeric(8,2),
-  status varchar(25) DEFAULT 'DRAFT' NOT NULL CHECK (status IN ('DRAFT','PENDING_CONFIRMATION','CONFIRMED','RETURNED','REJECTED')),
+  status varchar(25) DEFAULT 'DRAFT' NOT NULL CHECK (status IN ('DRAFT','PENDING_CONFIRMATION','SUBMITTED','CONFIRMED','RETURNED','REJECTED')),
   sync_status varchar(20) DEFAULT 'PENDING' NOT NULL CHECK (sync_status IN ('PENDING','SYNCED','REJECTED','DUPLICATE')),
+  revision integer NOT NULL DEFAULT 1,
+  rejection_reason text,
+  rejected_by uuid REFERENCES users(id),
+  rejected_at timestamptz,
+  assigned_supervisor_id uuid REFERENCES users(id),
+  rejection_section_code char(1) CHECK (rejection_section_code IS NULL OR rejection_section_code ~ '^[A-L]$'),
+  answers_snapshot jsonb,
   started_at timestamptz NOT NULL,
   completed_at timestamptz,
   submitted_at timestamptz,
   confirmed_by uuid REFERENCES users(id),
   confirmed_at timestamptz,
   synced_at timestamptz,
-  app_version varchar(20)
+  app_version varchar(20),
+  CONSTRAINT survey_responses_rejection_reason_check
+    CHECK (status <> 'REJECTED' OR NULLIF(BTRIM(rejection_reason), '') IS NOT NULL)
 );
+
+CREATE UNIQUE INDEX idx_survey_responses_response_code_unique
+  ON survey_responses (response_code);
+CREATE INDEX idx_survey_responses_district_status
+  ON survey_responses (district_id, status);
+CREATE INDEX idx_survey_responses_assigned_supervisor_status
+  ON survey_responses (assigned_supervisor_id, status)
+  WHERE assigned_supervisor_id IS NOT NULL;
 
 -- A-i(a): people interviewed during this survey visit.
 CREATE TABLE response_interviewees (
@@ -346,7 +405,8 @@ CREATE TABLE survey_attachments (
   file_type varchar(20),
   file_name text,
   storage_path text NOT NULL,
-  captured_at timestamptz
+  captured_at timestamptz,
+  source_photo_id uuid
 );
 
 -- Before/after record of every correction to a survey.
@@ -370,6 +430,8 @@ CREATE TABLE unit_approval_log (
   action varchar(25) NOT NULL CHECK (action IN ('SUBMITTED','CONFIRMED','RETURNED','REJECTED')),
   acted_by uuid NOT NULL REFERENCES users(id),
   remarks text,
+  revision integer NOT NULL DEFAULT 1,
+  section_code char(1) CHECK (section_code IS NULL OR section_code ~ '^[A-L]$'),
   acted_at timestamptz DEFAULT now() NOT NULL
 );
 
@@ -828,6 +890,12 @@ CREATE INDEX idx_survey_responses_unit_id ON survey_responses (unit_id);
 CREATE INDEX idx_response_interviewees_response_id ON response_interviewees (response_id);
 CREATE INDEX idx_survey_responses_surveyor_id ON survey_responses (surveyor_id);
 CREATE INDEX idx_survey_responses_confirmed_by ON survey_responses (confirmed_by);
+CREATE INDEX idx_survey_responses_surveyor_confirmed
+  ON survey_responses (surveyor_id, confirmed_at DESC NULLS LAST, id DESC)
+  WHERE status = 'CONFIRMED';
+CREATE INDEX idx_survey_responses_returned
+  ON survey_responses (surveyor_id, rejected_at DESC, id DESC)
+  WHERE status = 'REJECTED';
 CREATE INDEX idx_survey_attachments_response_id ON survey_attachments (response_id);
 CREATE INDEX idx_response_edit_log_response_id ON response_edit_log (response_id);
 CREATE INDEX idx_response_edit_log_edited_by ON response_edit_log (edited_by);

@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
+import { DataSource } from 'typeorm';
+import { performance } from 'perf_hooks';
 
 // ─── Database config ──────────────────────────────────────────────────────────
 import { getDatabaseConfig } from './database/database.config';
@@ -24,16 +27,37 @@ import { SyncService }           from './bll/services/sync.service';
 import { IndustrialUnitService } from './bll/services/industrial-unit.service';
 import { PhotoService }          from './bll/services/photo.service';
 import { PhotoStorageService }   from './bll/services/photo-storage.service';
+import { SurveyResponseService } from './bll/services/survey-response.service';
+import { DistrictAssignmentService } from './bll/services/district-assignment.service';
 
 // ─── Controllers ──────────────────────────────────────────────────────────────
 import { AuthController }           from './controllers/auth.controller';
 import { SurveyFormController }     from './controllers/survey-form.controller';
 import { AttachmentController, SyncController } from './controllers/sync.controller';
 import { IndustrialUnitController } from './controllers/industrial-unit.controller';
+import { SurveyResponseController } from './controllers/survey-response.controller';
+import { DistrictAssignmentController } from './controllers/district-assignment.controller';
+
+const databaseLogger = new Logger('Database');
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot(getDatabaseConfig()),
+    TypeOrmModule.forRootAsync({
+      useFactory: getDatabaseConfig,
+      dataSourceFactory: async (options) => {
+        if (!options) throw new Error('Database options are required.');
+        const startedAt = performance.now();
+        const dataSource = new DataSource(options);
+        try {
+          await dataSource.initialize();
+          databaseLogger.log(`DataSource initialization completed in ${(performance.now() - startedAt).toFixed(1)} ms.`);
+          return dataSource;
+        } catch (error) {
+          databaseLogger.error(`DataSource initialization failed after ${(performance.now() - startedAt).toFixed(1)} ms.`);
+          throw error;
+        }
+      },
+    }),
 
     TypeOrmModule.forFeature([
       User,
@@ -63,6 +87,8 @@ import { IndustrialUnitController } from './controllers/industrial-unit.controll
     SyncController,
     AttachmentController,
     IndustrialUnitController,
+    SurveyResponseController,
+    DistrictAssignmentController,
   ],
 
   providers: [
@@ -72,6 +98,8 @@ import { IndustrialUnitController } from './controllers/industrial-unit.controll
     IndustrialUnitService,
     PhotoService,
     PhotoStorageService,
+    SurveyResponseService,
+    DistrictAssignmentService,
   ],
 })
 export class AppModule {}

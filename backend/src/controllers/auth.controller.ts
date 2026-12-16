@@ -7,9 +7,17 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  Res,
   UseGuards,
 } from '@nestjs/common';
-import { AuthService, RegisterDto, LoginDto } from '../bll/services/auth.service';
+import type { Response } from 'express';
+import { performance } from 'perf_hooks';
+import {
+  AuthService,
+  RegisterDto,
+  LoginDto,
+  ChangePasswordDto,
+} from '../bll/services/auth.service';
 import { RbacGuard } from '../common/guards/rbac.guard';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { CurrentUser } from '../common/decorators/user.decorator';
@@ -45,12 +53,31 @@ export class AuthController {
    */
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  async login(@Body() body: LoginBody) {
+  async login(
+    @Body() body: LoginBody,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const startedAt = performance.now();
     const dto: LoginDto = {
       username: body.username,
       password: body.password,
     };
-    return this.authService.login(dto);
+    const result = await this.authService.login(dto);
+    response.setHeader(
+      'Server-Timing',
+      `auth;dur=${(performance.now() - startedAt).toFixed(1)}`,
+    );
+    return result;
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RbacGuard)
+  async changePassword(
+    @CurrentUser() user: { user_id: string },
+    @Body() body: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.user_id, body);
   }
 
   /**
@@ -111,7 +138,7 @@ export class AuthController {
    */
   @Get('me')
   @UseGuards(RbacGuard)
-  async me(@CurrentUser() user: any) {
-    return user;
+  async me(@CurrentUser() user: { user_id: string }) {
+    return this.authService.getCurrentUser(user.user_id);
   }
 }

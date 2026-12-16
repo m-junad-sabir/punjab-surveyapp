@@ -1,0 +1,550 @@
+"table_name","column_name","ordinal_position","data_type","max_length","is_nullable","column_default","is_primary_key","is_generated_id","foreign_table_name","foreign_column_name","on_update","on_delete","geometry_type","srid"
+"audit_log","id",1,"bigint",64,"NO","nextval('audit_log_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"audit_log","table_name",2,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"audit_log","record_id",3,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"audit_log","action",4,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"audit_log","old_data",5,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"audit_log","new_data",6,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"audit_log","changed_by",7,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"audit_log","changed_at",8,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","id",1,"bigint",64,"NO","nextval('backup_log_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","backup_type",2,"character varying",15,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","started_at",3,"timestamp with time zone",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","finished_at",4,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","status",5,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","size_mb",6,"numeric",12,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","storage_location",7,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"backup_log","verified",8,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"base_map_layers","id",1,"integer",32,"NO","nextval('base_map_layers_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"base_map_layers","name",2,"character varying",80,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"base_map_layers","layer_type",3,"character varying",15,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"base_map_layers","url_template",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"base_map_layers","attribution",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"base_map_layers","is_default",6,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"base_map_layers","is_active",7,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","id",1,"bigint",64,"NO","nextval('boilers_pressure_vessels_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"boilers_pressure_vessels","vessel_type",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","capacity_tph",4,"numeric",10,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","heating_surface",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","record_kind",6,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","equipment_number",7,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","type_id",8,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"boilers_pressure_vessels","type_other_text",9,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","working_pressure_raw",10,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","pressure_unit_id",11,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"boilers_pressure_vessels","pressure_unit_other_text",12,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","capacity_litres",13,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","heating_surface_raw",14,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","heating_surface_unit_id",15,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"boilers_pressure_vessels","heating_surface_unit_other_text",16,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","working_pressure_bar",17,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","pressure_conversion_factor",18,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","heating_surface_m2",19,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","heating_conversion_factor",20,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","conversion_requires_review",21,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"boilers_pressure_vessels","legacy_data",22,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"collaboration_purposes","collaboration_id",1,"bigint",64,"NO",NULL,"YES","NO","collaborations","id","NO ACTION","CASCADE",NULL,NULL
+"collaboration_purposes","purpose_id",2,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"collaborations","id",1,"bigint",64,"NO","nextval('collaborations_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"collaborations","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"collaborations","collaborator_type_id",3,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"critical_machines","id",1,"bigint",64,"NO","nextval('critical_machines_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"critical_machines","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"critical_machines","machine_name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"critical_machines","quantity",4,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"critical_machines","specification",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"critical_machines","machine_option_id",6,"integer",32,"YES",NULL,"NO","NO","industry_machine_options","id","NO ACTION","NO ACTION",NULL,NULL
+"dashboard_kpi_definitions","id",1,"integer",32,"NO","nextval('dashboard_kpi_definitions_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_kpi_definitions","code",2,"character varying",50,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_kpi_definitions","name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_kpi_definitions","description",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_kpi_definitions","sql_view_name",5,"character varying",80,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_kpi_definitions","unit_label",6,"character varying",30,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_kpi_definitions","is_active",7,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_saved_filters","id",1,"bigint",64,"NO","nextval('dashboard_saved_filters_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_saved_filters","user_id",2,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","CASCADE",NULL,NULL
+"dashboard_saved_filters","name",3,"character varying",100,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_saved_filters","filter_json",4,"jsonb",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"dashboard_saved_filters","created_at",5,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"districts","id",1,"integer",32,"NO","nextval('districts_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"districts","division_id",2,"integer",32,"NO",NULL,"NO","NO","divisions","id","NO ACTION","NO ACTION",NULL,NULL
+"districts","code",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"districts","name",4,"character varying",80,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"districts","geom",5,"USER-DEFINED",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,"MULTIPOLYGON",4326
+"divisions","id",1,"integer",32,"NO","nextval('divisions_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"divisions","province_id",2,"smallint",16,"NO",NULL,"NO","NO","provinces","id","NO ACTION","NO ACTION",NULL,NULL
+"divisions","code",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"divisions","name",4,"character varying",80,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"divisions","geom",5,"USER-DEFINED",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,"MULTIPOLYGON",4326
+"duplicate_flags","id",1,"bigint",64,"NO","nextval('duplicate_flags_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"duplicate_flags","unit_id",2,"uuid",NULL,"NO",NULL,"NO","NO","industrial_units","id","NO ACTION","NO ACTION",NULL,NULL
+"duplicate_flags","matched_unit_id",3,"uuid",NULL,"NO",NULL,"NO","NO","industrial_units","id","NO ACTION","NO ACTION",NULL,NULL
+"duplicate_flags","reason",4,"character varying",30,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"duplicate_flags","name_similarity",5,"numeric",4,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"duplicate_flags","distance_m",6,"numeric",10,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"duplicate_flags","resolution",7,"character varying",25,"NO","'OPEN'::character varying","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"duplicate_flags","resolved_by",8,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"duplicate_flags","resolved_at",9,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"duplicate_flags","created_at",10,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"duplicate_flags","details",11,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_consumption","id",1,"bigint",64,"NO","nextval('energy_consumption_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_consumption","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"energy_consumption","energy_source_id",3,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"energy_consumption","other_text",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_consumption","quantity_per_month",5,"numeric",16,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_consumption","unit_id",6,"integer",32,"YES",NULL,"NO","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"energy_consumption","share_pct",7,"numeric",5,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_generation","id",1,"bigint",64,"NO","nextval('energy_generation_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_generation","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"energy_generation","power_source_id",3,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"energy_generation","other_text",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_generation","capacity_kw",5,"numeric",12,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_generation","export_kw",6,"numeric",12,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"energy_source_units","energy_source_id",1,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"energy_source_units","unit_id",2,"integer",32,"NO",NULL,"YES","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"geography_columns","f_table_catalog",1,"name",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geography_columns","f_table_schema",2,"name",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geography_columns","f_table_name",3,"name",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geography_columns","f_geography_column",4,"name",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geography_columns","coord_dimension",5,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geography_columns","srid",6,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geography_columns","type",7,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geometry_columns","f_table_catalog",1,"character varying",256,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geometry_columns","f_table_schema",2,"name",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geometry_columns","f_table_name",3,"name",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geometry_columns","f_geometry_column",4,"name",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geometry_columns","coord_dimension",5,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geometry_columns","srid",6,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"geometry_columns","type",7,"character varying",30,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"gis_quality_log","id",1,"bigint",64,"NO","nextval('gis_quality_log_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"gis_quality_log","unit_id",2,"uuid",NULL,"NO",NULL,"NO","NO","industrial_units","id","NO ACTION","NO ACTION",NULL,NULL
+"gis_quality_log","check_type",3,"character varying",40,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"gis_quality_log","result",4,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"gis_quality_log","detail",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"gis_quality_log","checked_at",6,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"hs_codes","id",1,"integer",32,"NO","nextval('hs_codes_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"hs_codes","code",2,"character varying",12,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"hs_codes","description",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_clusters","id",1,"integer",32,"NO","nextval('industrial_clusters_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_clusters","name",2,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_clusters","district_id",3,"integer",32,"YES",NULL,"NO","NO","districts","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_clusters","geom",4,"USER-DEFINED",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,"MULTIPOLYGON",4326
+"industrial_estates","id",1,"integer",32,"NO","nextval('industrial_estates_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_estates","name",2,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_estates","district_id",3,"integer",32,"YES",NULL,"NO","NO","districts","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_estates","geom",4,"USER-DEFINED",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,"MULTIPOLYGON",4326
+"industrial_units","id",1,"uuid",NULL,"NO","gen_random_uuid()","YES","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","unit_code",2,"character varying",30,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","establishment_year",4,"smallint",16,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","location",5,"USER-DEFINED",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,"POINT",4326
+"industrial_units","gps_accuracy_m",6,"numeric",8,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","address",7,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","province_id",8,"smallint",16,"YES",NULL,"NO","NO","provinces","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","division_id",9,"integer",32,"YES",NULL,"NO","NO","divisions","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","district_id",10,"integer",32,"YES",NULL,"NO","NO","districts","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","tehsil_id",11,"integer",32,"YES",NULL,"NO","NO","tehsils","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","contact_name",12,"character varying",120,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","contact_phone",13,"character varying",20,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","contact_email",14,"character varying",120,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","website",15,"character varying",200,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","psic_division_id",16,"integer",32,"YES",NULL,"NO","NO","psic_divisions","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","psic_group_id",17,"integer",32,"YES",NULL,"NO","NO","psic_groups","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","psic_class_id",18,"integer",32,"YES",NULL,"NO","NO","psic_classes","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","zone_type_id",19,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","ownership_type_id",20,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","ownership_other_text",21,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","legal_structure_id",22,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","legal_structure_other_text",23,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","has_parent_company",24,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","total_area_value",25,"numeric",14,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","total_area_unit_id",26,"integer",32,"YES",NULL,"NO","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","industrial_estate_id",27,"integer",32,"YES",NULL,"NO","NO","industrial_estates","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","industrial_cluster_id",28,"integer",32,"YES",NULL,"NO","NO","industrial_clusters","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","approval_status",29,"character varying",20,"NO","'PENDING'::character varying","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","created_by",30,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","created_at",31,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","updated_at",32,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","province_name",33,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","division_name",34,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","district_name",35,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","tehsil_name",36,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","psic_division_text",37,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","psic_group_text",38,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","psic_class_text",39,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","zone_type_other_text",40,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","industrial_estate_text",41,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","industrial_cluster_text",42,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","unit_type_id",43,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"industrial_units","unit_type_other_text",44,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","total_capital_investment",45,"numeric",18,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industrial_units","capital_investment_unit_id",46,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"industry_machine_options","id",1,"integer",32,"NO","nextval('industry_machine_options_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_machine_options","unit_type_id",2,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"industry_machine_options","machine_name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_machine_options","specification",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_machine_options","sort_order",5,"smallint",16,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_machine_options","is_active",6,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_product_options","id",1,"integer",32,"NO","nextval('industry_product_options_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_product_options","unit_type_id",2,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"industry_product_options","product_kind",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_product_options","product_name",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_product_options","sort_order",5,"smallint",16,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"industry_product_options","is_active",6,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_types","id",1,"integer",32,"NO","nextval('lookup_types_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_types","code",2,"character varying",50,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_types","name",3,"character varying",100,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_types","description",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_value_links","parent_value_id",1,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","CASCADE",NULL,NULL
+"lookup_value_links","child_value_id",2,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","CASCADE",NULL,NULL
+"lookup_values","id",1,"integer",32,"NO","nextval('lookup_values_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_values","type_id",2,"integer",32,"NO",NULL,"NO","NO","lookup_types","id","NO ACTION","CASCADE",NULL,NULL
+"lookup_values","code",3,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_values","label",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_values","requires_text",5,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_values","numeric_value",6,"numeric",10,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_values","sort_order",7,"smallint",16,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"lookup_values","is_active",8,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"machinery_age_profile","id",1,"bigint",64,"NO","nextval('machinery_age_profile_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"machinery_age_profile","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"machinery_age_profile","age_bracket_id",3,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"machinery_age_profile","machine_count",4,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"machinery_age_profile","share_pct",5,"numeric",5,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"major_inputs","id",1,"bigint",64,"NO","nextval('major_inputs_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"major_inputs","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"major_inputs","input_name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"major_inputs","unit_id",4,"integer",32,"YES",NULL,"NO","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"major_inputs","cost_share_pct",5,"numeric",5,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"major_inputs","hs_code_id",6,"integer",32,"YES",NULL,"NO","NO","hs_codes","id","NO ACTION","NO ACTION",NULL,NULL
+"major_inputs","transformation_stage_id",7,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"major_inputs","hs_code_text",8,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"matrix_items","id",1,"integer",32,"NO","nextval('matrix_items_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"matrix_items","question_id",2,"integer",32,"NO",NULL,"NO","NO","survey_questions","id","NO ACTION","CASCADE",NULL,NULL
+"matrix_items","group_label",3,"character varying",100,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"matrix_items","item_code",4,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"matrix_items","item_label",5,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"matrix_items","answer_type",6,"character varying",15,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"matrix_items","scale_type_id",7,"integer",32,"YES",NULL,"NO","NO","lookup_types","id","NO ACTION","NO ACTION",NULL,NULL
+"matrix_items","allows_text",8,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"matrix_items","sort_order",9,"smallint",16,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"measurement_units","id",1,"integer",32,"NO","nextval('measurement_units_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"measurement_units","code",2,"character varying",20,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"measurement_units","name",3,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"measurement_units","unit_kind",4,"character varying",20,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"permissions","id",1,"smallint",16,"NO","nextval('permissions_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"permissions","code",2,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"permissions","description",3,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"product_measurement_units","unit_id",1,"integer",32,"NO",NULL,"YES","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"product_measurement_units","display_label",2,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"product_measurement_units","sort_order",3,"smallint",16,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"product_measurement_units","is_active",4,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"product_measurement_units","product_only",5,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"product_transformation_stages","product_id",1,"bigint",64,"NO",NULL,"YES","NO","products","id","NO ACTION","CASCADE",NULL,NULL
+"product_transformation_stages","product_id",1,"bigint",64,"NO",NULL,"YES","NO","products","product_kind","NO ACTION","CASCADE",NULL,NULL
+"product_transformation_stages","product_id",1,"bigint",64,"NO",NULL,"YES","NO","products","id","NO ACTION","CASCADE",NULL,NULL
+"product_transformation_stages","stage_id",2,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"product_transformation_stages","main_product_kind",3,"character varying",10,"NO","'MAIN'::character varying","NO","NO","products","product_kind","NO ACTION","CASCADE",NULL,NULL
+"product_transformation_stages","main_product_kind",3,"character varying",10,"NO","'MAIN'::character varying","NO","NO","products","id","NO ACTION","CASCADE",NULL,NULL
+"products","id",1,"bigint",64,"NO","nextval('products_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"products","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"products","product_kind",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","product_name",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","daily_avg_output",5,"numeric",18,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","daily_output_unit_id",6,"integer",32,"YES",NULL,"NO","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"products","annual_production",7,"numeric",18,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","annual_production_unit_id",8,"integer",32,"YES",NULL,"NO","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"products","installed_capacity",9,"numeric",18,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","installed_capacity_period",10,"character varying",10,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","unit_of_measurement_id",11,"integer",32,"YES",NULL,"NO","NO","measurement_units","id","NO ACTION","NO ACTION",NULL,NULL
+"products","revenue_share_pct",12,"numeric",5,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","hs_code_id",13,"integer",32,"YES",NULL,"NO","NO","hs_codes","id","NO ACTION","NO ACTION",NULL,NULL
+"products","sort_order",14,"smallint",16,"YES","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"products","hs_code_text",15,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"provinces","id",1,"smallint",16,"NO","nextval('provinces_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"provinces","code",2,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"provinces","name",3,"character varying",80,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"provinces","geom",4,"USER-DEFINED",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,"MULTIPOLYGON",4326
+"psic_classes","id",1,"integer",32,"NO","nextval('psic_classes_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_classes","group_id",2,"integer",32,"NO",NULL,"NO","NO","psic_groups","id","NO ACTION","NO ACTION",NULL,NULL
+"psic_classes","code",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_classes","name",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_divisions","id",1,"integer",32,"NO","nextval('psic_divisions_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_divisions","code",2,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_divisions","name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_groups","id",1,"integer",32,"NO","nextval('psic_groups_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_groups","division_id",2,"integer",32,"NO",NULL,"NO","NO","psic_divisions","id","NO ACTION","NO ACTION",NULL,NULL
+"psic_groups","code",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"psic_groups","name",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_choices","id",1,"bigint",64,"NO","nextval('response_choices_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"response_choices","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"response_choices","question_id",3,"integer",32,"NO",NULL,"NO","NO","survey_questions","id","NO ACTION","NO ACTION",NULL,NULL
+"response_choices","option_id",4,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"response_choices","other_text",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_edit_log","id",1,"bigint",64,"NO","nextval('response_edit_log_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"response_edit_log","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"response_edit_log","edited_by",3,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"response_edit_log","table_name",4,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_edit_log","record_id",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_edit_log","field_name",6,"character varying",80,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_edit_log","old_value",7,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_edit_log","new_value",8,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_edit_log","edited_at",9,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_interviewees","id",1,"bigint",64,"NO","nextval('response_interviewees_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"response_interviewees","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"response_interviewees","name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_interviewees","designation",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_interviewees","contact_number",5,"character varying",11,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_matrix_answers","id",1,"bigint",64,"NO","nextval('response_matrix_answers_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"response_matrix_answers","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"response_matrix_answers","item_id",3,"integer",32,"NO",NULL,"NO","NO","matrix_items","id","NO ACTION","NO ACTION",NULL,NULL
+"response_matrix_answers","choice_value_id",4,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"response_matrix_answers","rating",5,"smallint",16,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_matrix_answers","other_text",6,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_shares","id",1,"bigint",64,"NO","nextval('response_shares_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"response_shares","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"response_shares","question_id",3,"integer",32,"NO",NULL,"NO","NO","survey_questions","id","NO ACTION","NO ACTION",NULL,NULL
+"response_shares","option_id",4,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"response_shares","percent_value",5,"numeric",5,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"response_shares","other_text",6,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"role_permissions","role_id",1,"smallint",16,"NO",NULL,"YES","NO","roles","id","NO ACTION","CASCADE",NULL,NULL
+"role_permissions","permission_id",2,"smallint",16,"NO",NULL,"YES","NO","permissions","id","NO ACTION","CASCADE",NULL,NULL
+"roles","id",1,"smallint",16,"NO","nextval('roles_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"roles","code",2,"character varying",30,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"roles","name",3,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"roles","description",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_b_operations","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_b_operations","operating_months",2,"ARRAY",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_b_operations","operation_status_id",3,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_b_operations","closure_reason",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_b_operations","daily_shift_id",5,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_b_operations","daily_hours",6,"numeric",4,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_b_operations","working_days_per_week",7,"smallint",16,"YES","6","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_b_operations","weekly_hours",8,"numeric",5,"YES",NULL,"NO","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_b_operations","monthly_hours",9,"numeric",6,"YES",NULL,"NO","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_b_operations","working_months_per_year",10,"smallint",16,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_e_supply_chain","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_e_supply_chain","active_suppliers_id",2,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_e_supply_chain","supplier_dependency_id",3,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_e_supply_chain","procurement_mode_id",4,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_e_supply_chain","had_supply_disruption",5,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_e_supply_chain","ontime_delivery_id",6,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_e_supply_chain","product_acceptance_id",7,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_f_market","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_f_market","global_supply_chain_id",2,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_f_market","active_buyers_id",3,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_f_market","buyer_availability_id",4,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_f_market","sales_mode_id",5,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_f_market","payment_terms_id",6,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_f_market","had_demand_gap",7,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_f_market","subcontract_id",8,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_g_technology","plant_processing_capacity",2,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_g_technology","utilization_rate_id",3,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","integration_level_id",4,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","machine_source_id",5,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","spare_parts_source_id",6,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","breakdown_frequency_id",7,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","maintenance_approach_id",8,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","production_planning_id",9,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","inventory_system_id",10,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","rnd_expenditure_id",11,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_g_technology","has_innovation_plan",12,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_g_technology","machinery_age_legacy_counts",13,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_h_environment","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_h_environment","captive_capacity_kw",2,"numeric",12,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_h_environment","export_capacity_kw",3,"numeric",12,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_h_environment","has_water_waste_management",4,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_h_environment","has_solid_waste_generation",5,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_h_environment","has_green_practices",6,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_i_compliance","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_i_compliance","safety_trained_workers",2,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_i_compliance","has_factory_compliance",3,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_i_compliance","has_certifications",4,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_j_strategy","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_j_strategy","reinvestment_level_id",2,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_j_strategy","reinvestment_area_id",3,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_j_strategy","reinvestment_area_other",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_j_strategy","upscaling_time_id",5,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"sec_j_strategy","has_strategic_business_plan",6,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_j_strategy","has_operational_planning",7,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_k_future","response_id",1,"uuid",NULL,"NO",NULL,"YES","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"sec_k_future","has_future_plan",2,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_k_future","most_critical_barrier",3,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sec_k_future","has_barriers",4,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"section_g_unit_conversions","unit_id",1,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"section_g_unit_conversions","base_unit",2,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"section_g_unit_conversions","factor_to_base",3,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"solid_waste_disposals","stream_id",1,"bigint",64,"NO",NULL,"YES","NO","solid_waste_streams","id","NO ACTION","CASCADE",NULL,NULL
+"solid_waste_disposals","disposal_method_id",2,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"solid_waste_disposals","other_text",3,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"solid_waste_streams","id",1,"bigint",64,"NO","nextval('solid_waste_streams_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"solid_waste_streams","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"solid_waste_streams","waste_type_id",3,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"solid_waste_streams","is_generated",4,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"spatial_ref_sys","srid",1,"integer",32,"NO",NULL,"YES","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"spatial_ref_sys","auth_name",2,"character varying",256,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"spatial_ref_sys","auth_srid",3,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"spatial_ref_sys","srtext",4,"character varying",2048,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"spatial_ref_sys","proj4text",5,"character varying",2048,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","id",1,"uuid",NULL,"NO","gen_random_uuid()","YES","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"survey_attachments","section_code",3,"character",1,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","file_type",4,"character varying",20,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","file_name",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","storage_path",6,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","captured_at",7,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","photo_type",8,"character varying",60,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","mime_type",9,"character varying",100,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","size_bytes",10,"bigint",64,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","sha256",11,"character",64,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","latitude",12,"numeric",9,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","longitude",13,"numeric",9,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","accuracy_m",14,"numeric",8,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_attachments","uploaded_by",15,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"survey_attachments","created_at",16,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_forms","id",1,"integer",32,"NO","nextval('survey_forms_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_forms","code",2,"character varying",40,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_forms","title",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_forms","version",4,"integer",32,"NO","1","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_forms","is_active",5,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_forms","created_at",6,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","photo_id",1,"uuid",NULL,"NO",NULL,"YES","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","uploaded_by",3,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"survey_photo_uploads","photo_type",4,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","storage_key",5,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","mime_type",6,"character varying",100,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","size_bytes",7,"bigint",64,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","sha256",8,"character",64,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","latitude",9,"numeric",9,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","longitude",10,"numeric",9,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","accuracy_m",11,"numeric",8,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","captured_at",12,"timestamp with time zone",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_photo_uploads","created_at",13,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_questions","id",1,"integer",32,"NO","nextval('survey_questions_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_questions","section_id",2,"integer",32,"NO",NULL,"NO","NO","survey_sections","id","NO ACTION","CASCADE",NULL,NULL
+"survey_questions","question_code",3,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_questions","question_no",4,"character varying",10,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_questions","question_text",5,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_questions","answer_type",6,"character varying",20,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_questions","lookup_type_id",7,"integer",32,"YES",NULL,"NO","NO","lookup_types","id","NO ACTION","NO ACTION",NULL,NULL
+"survey_questions","is_required",8,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_questions","stored_in",9,"character varying",80,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","id",1,"uuid",NULL,"NO",NULL,"YES","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","form_id",2,"integer",32,"NO",NULL,"NO","NO","survey_forms","id","NO ACTION","NO ACTION",NULL,NULL
+"survey_responses","unit_id",3,"uuid",NULL,"NO",NULL,"NO","NO","industrial_units","id","NO ACTION","NO ACTION",NULL,NULL
+"survey_responses","surveyor_id",4,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"survey_responses","device_id",5,"character varying",100,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","gps_lat",6,"numeric",9,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","gps_lng",7,"numeric",9,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","gps_accuracy_m",8,"numeric",8,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","status",9,"character varying",25,"NO","'DRAFT'::character varying","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","sync_status",10,"character varying",20,"NO","'PENDING'::character varying","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","started_at",11,"timestamp with time zone",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","completed_at",12,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","submitted_at",13,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","confirmed_by",14,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"survey_responses","confirmed_at",15,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","synced_at",16,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_responses","app_version",17,"character varying",20,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_sections","id",1,"integer",32,"NO","nextval('survey_sections_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_sections","form_id",2,"integer",32,"NO",NULL,"NO","NO","survey_forms","id","NO ACTION","CASCADE",NULL,NULL
+"survey_sections","section_code",3,"character",1,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_sections","title",4,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"survey_sections","sort_order",5,"smallint",16,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","id",1,"bigint",64,"NO","nextval('sync_log_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","surveyor_id",2,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"sync_log","device_id",3,"character varying",100,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","started_at",4,"timestamp with time zone",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","finished_at",5,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","records_sent",6,"integer",32,"YES","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","records_synced",7,"integer",32,"YES","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","records_rejected",8,"integer",32,"YES","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","records_duplicate",9,"integer",32,"YES","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","status",10,"character varying",20,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"sync_log","error_message",11,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"system_settings","key",1,"character varying",80,"NO",NULL,"YES","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"system_settings","value",2,"jsonb",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"system_settings","description",3,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"system_settings","updated_by",4,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"system_settings","updated_at",5,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"tehsils","id",1,"integer",32,"NO","nextval('tehsils_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"tehsils","district_id",2,"integer",32,"NO",NULL,"NO","NO","districts","id","NO ACTION","NO ACTION",NULL,NULL
+"tehsils","code",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"tehsils","name",4,"character varying",80,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"tehsils","geom",5,"USER-DEFINED",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,"MULTIPOLYGON",4326
+"unit_approval_log","id",1,"bigint",64,"NO","nextval('unit_approval_log_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_approval_log","unit_id",2,"uuid",NULL,"NO",NULL,"NO","NO","industrial_units","id","NO ACTION","NO ACTION",NULL,NULL
+"unit_approval_log","response_id",3,"uuid",NULL,"YES",NULL,"NO","NO","survey_responses","id","NO ACTION","NO ACTION",NULL,NULL
+"unit_approval_log","action",4,"character varying",25,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_approval_log","acted_by",5,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"unit_approval_log","remarks",6,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_approval_log","acted_at",7,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_associated_establishments","id",1,"bigint",64,"NO","nextval('unit_associated_establishments_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_associated_establishments","unit_id",2,"uuid",NULL,"NO",NULL,"NO","NO","industrial_units","id","NO ACTION","CASCADE",NULL,NULL
+"unit_associated_establishments","name",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_associated_establishments","address",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_associated_establishments","major_activity_psic_class_id",5,"integer",32,"YES",NULL,"NO","NO","psic_classes","id","NO ACTION","NO ACTION",NULL,NULL
+"unit_associated_establishments","major_activity_text",6,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_parent_companies","unit_id",1,"uuid",NULL,"NO",NULL,"YES","NO","industrial_units","id","NO ACTION","CASCADE",NULL,NULL
+"unit_parent_companies","company_name",2,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_parent_companies","company_address",3,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_parent_companies","phone",4,"character varying",20,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_parent_companies","cell",5,"character varying",20,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_parent_companies","email",6,"character varying",120,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"unit_type_psic_classes","unit_type_id",1,"integer",32,"NO",NULL,"YES","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"unit_type_psic_classes","psic_class_id",2,"integer",32,"NO",NULL,"YES","NO","psic_classes","id","NO ACTION","NO ACTION",NULL,NULL
+"user_admin_audit","id",1,"bigint",64,"NO","nextval('user_admin_audit_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"user_admin_audit","actor_id",2,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"user_admin_audit","target_id",3,"uuid",NULL,"NO",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"user_admin_audit","action",4,"character varying",60,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"user_admin_audit","changes",5,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"user_admin_audit","created_at",6,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","id",1,"uuid",NULL,"NO","gen_random_uuid()","YES","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","username",2,"character varying",50,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","full_name",3,"character varying",120,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","designation",4,"character varying",80,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","email",5,"character varying",120,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","phone",6,"character varying",20,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","password_hash",7,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","role_id",8,"smallint",16,"NO",NULL,"NO","NO","roles","id","NO ACTION","NO ACTION",NULL,NULL
+"users","supervisor_id",9,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"users","is_active",10,"boolean",NULL,"NO","true","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","created_by",11,"uuid",NULL,"YES",NULL,"NO","NO","users","id","NO ACTION","NO ACTION",NULL,NULL
+"users","created_at",12,"timestamp with time zone",NULL,"NO","now()","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","deactivated_at",13,"timestamp with time zone",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","token_version",14,"integer",32,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"users","must_change_password",15,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"v_percentage_checks","response_id",1,"uuid",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"v_percentage_checks","check_name",2,"character varying",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"v_percentage_checks","total_pct",3,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"v_percentage_checks","rule",4,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"v_percentage_checks","is_ok",5,"boolean",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","id",1,"bigint",64,"NO","nextval('weights_measures_equipment_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"weights_measures_equipment","equipment_type",3,"text",NULL,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","quantity",4,"integer",32,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","capacity",5,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","equipment_type_id",6,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"weights_measures_equipment","equipment_other_text",7,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","capacity_value_raw",8,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","capacity_unit_id",9,"integer",32,"YES",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"weights_measures_equipment","capacity_unit_other_text",10,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","capacity_value_converted",11,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","capacity_unit_converted",12,"text",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","conversion_factor_used",13,"numeric",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","conversion_requires_review",14,"boolean",NULL,"NO","false","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"weights_measures_equipment","legacy_data",15,"jsonb",NULL,"YES",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_employment","id",1,"bigint",64,"NO","nextval('workforce_employment_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_employment","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"workforce_employment","gender",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_employment","regular_count",4,"integer",32,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_employment","contract_count",5,"integer",32,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_employment","daily_wage_count",6,"integer",32,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_employment","total_count",7,"integer",32,"YES",NULL,"NO","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_skills","id",1,"bigint",64,"NO","nextval('workforce_skills_id_seq'::regclass)","YES","YES",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_skills","response_id",2,"uuid",NULL,"NO",NULL,"NO","NO","survey_responses","id","NO ACTION","CASCADE",NULL,NULL
+"workforce_skills","gender",3,"character varying",10,"NO",NULL,"NO","NO",NULL,NULL,NULL,NULL,NULL,NULL
+"workforce_skills","skill_level_id",4,"integer",32,"NO",NULL,"NO","NO","lookup_values","id","NO ACTION","NO ACTION",NULL,NULL
+"workforce_skills","headcount",5,"integer",32,"NO","0","NO","NO",NULL,NULL,NULL,NULL,NULL,NULL

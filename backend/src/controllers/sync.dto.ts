@@ -38,6 +38,10 @@ export class SyncResponseDto {
   form_id: number;
 
   @IsOptional()
+  @IsUUID()
+  unit_id?: string;
+
+  @IsOptional()
   @IsNumber()
   @Min(-90)
   @Max(90)

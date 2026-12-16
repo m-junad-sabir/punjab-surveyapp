@@ -1,18 +1,23 @@
 import { createBrowserRouter, RouterProvider, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/AuthContext';
 import { SurveyProvider } from './context/SurveyContext';
+import { queryClient } from './lib/queryCache';
+import { queryPersister } from './lib/queryPersister';
 import ProtectedRoute from './components/ProtectedRoute';
-import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import SurveyPage from './pages/SurveyPage';
-import SurveyListPage from './pages/SurveyListPage';
-import SyncPage from './pages/SyncPage';
-import SupervisorPage from './pages/SupervisorPage';
-import UnitDetailPage from './pages/UnitDetailPage';
-import AdminPage from './pages/AdminPage';
 import Layout from './components/Layout';
+import PageSkeleton from './components/PageSkeleton';
+
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const SurveyPage = lazy(() => import('./pages/SurveyPage'));
+const SurveyListPage = lazy(() => import('./pages/SurveyListPage'));
+const SyncPage = lazy(() => import('./pages/SyncPage'));
+const SupervisorPage = lazy(() => import('./pages/SupervisorPage'));
+const UnitDetailPage = lazy(() => import('./pages/UnitDetailPage'));
+const HelpPage = lazy(() => import('./pages/HelpPage'));
 
 function SignOut() {
   const { logout } = useAuth();
@@ -30,7 +35,7 @@ function SurveyRoute() {
 }
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <Suspense fallback={<PageSkeleton />}><LoginPage /></Suspense> },
   { path: '/sign-out', element: <SignOut /> },
   {
     path: '/',
@@ -44,7 +49,7 @@ const router = createBrowserRouter([
       { path: 'sync', element: <SyncPage /> },
       { path: 'supervisor', element: <SupervisorPage /> },
       { path: 'supervisor/units/:id', element: <UnitDetailPage /> },
-      { path: 'admin', element: <AdminPage /> },
+      { path: 'help', element: <HelpPage /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
@@ -52,10 +57,15 @@ const router = createBrowserRouter([
 
 export default function App() {
   return (
-    <AuthProvider>
-      <SurveyProvider>
-        <RouterProvider router={router} future={{ v7_startTransition: true }} />
-      </SurveyProvider>
-    </AuthProvider>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{ persister: queryPersister, maxAge: Infinity, buster: 'survey-query-cache-v1' }}
+    >
+      <AuthProvider>
+        <SurveyProvider>
+          <RouterProvider router={router} future={{ v7_startTransition: true }} />
+        </SurveyProvider>
+      </AuthProvider>
+    </PersistQueryClientProvider>
   );
 }

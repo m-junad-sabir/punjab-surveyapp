@@ -1,7 +1,9 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Req, Res, UseGuards } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { SurveyFormService } from '../bll/services/survey-form.service';
 import { RbacGuard } from '../common/guards/rbac.guard';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
+import { ifNoneMatchMatches, surveyFormEtag } from './survey-form-cache';
 
 @Controller('survey-forms')
 export class SurveyFormController {
@@ -16,7 +18,19 @@ export class SurveyFormController {
   @Get('active')
   @UseGuards(RbacGuard)
   @RequirePermissions('SURVEY_SUBMIT')
-  async getActiveForm() {
-    return this.formService.getActiveForm();
+  async getActiveForm(@Req() request: Request, @Res() response: Response): Promise<void> {
+    const form = await this.formService.getActiveForm();
+    const etag = surveyFormEtag(form);
+
+    response.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+    response.setHeader('Vary', 'Authorization');
+    response.setHeader('ETag', etag);
+
+    if (ifNoneMatchMatches(request.headers['if-none-match'], etag)) {
+      response.status(HttpStatus.NOT_MODIFIED).end();
+      return;
+    }
+
+    response.status(HttpStatus.OK).json(form);
   }
 }

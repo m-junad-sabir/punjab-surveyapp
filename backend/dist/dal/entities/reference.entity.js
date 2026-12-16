@@ -33,6 +33,10 @@ __decorate([
     (0, typeorm_1.Column)(),
     __metadata("design:type", Number)
 ], District.prototype, "division_id", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'char', length: 3, nullable: true }),
+    __metadata("design:type", String)
+], District.prototype, "short_code", void 0);
 exports.District = District = __decorate([
     (0, typeorm_1.Entity)({ name: 'districts' })
 ], District);

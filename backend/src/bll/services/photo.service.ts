@@ -8,6 +8,11 @@ import { createHash } from 'crypto';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { PhotoStorageService } from './photo-storage.service';
+import { DistrictScopeUser, scopeByDistricts } from '../../common/utils/district-scope';
+
+interface PhotoAccessUser extends DistrictScopeUser {
+  permissions?: string[];
+}
 
 const PHOTO_TYPES = new Set([
   'L_PHOTO_INTERVIEW_SESSION',
@@ -143,51 +148,104 @@ export class PhotoService {
         throw new BadRequestException(`Required photo ${question.question_code} is missing.`);
       }
 
+      const attachments: Array<{ id: string; source_photo_id: string | null }> = await manager.query(
+        `SELECT id, source_photo_id
+           FROM survey_attachments
+          WHERE response_id = $1 AND photo_type = $2
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1`,
+        [responseId, question.question_code],
+      );
       const uploads: UploadedPhoto[] = await manager.query(
         `SELECT * FROM survey_photo_uploads
           WHERE photo_id = $1 AND response_id = $2 AND uploaded_by = $3 AND photo_type = $4`,
         [photoId, responseId, ownerId, question.question_code],
       );
       const photo = uploads[0];
-      if (!photo) throw new BadRequestException(`Photo ${question.question_code} has not been uploaded by this account.`);
+      if (!photo) {
+        if (attachments[0]) continue;
+        throw new BadRequestException(`Photo ${question.question_code} has not been uploaded by this account.`);
+      }
 
-      await manager.query(
-        `INSERT INTO survey_attachments
-           (response_id, section_code, file_type, file_name, storage_path, captured_at,
-            photo_type, mime_type, size_bytes, sha256, latitude, longitude, accuracy_m, uploaded_by)
-         VALUES ($1, 'L', 'IMAGE', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-        [responseId, `${question.question_code}.jpg`, photo.storage_key, photo.captured_at,
-          photo.photo_type, photo.mime_type, photo.size_bytes, photo.sha256.trim(),
-          photo.latitude, photo.longitude, photo.accuracy_m, ownerId],
-      );
+      if (attachments[0]) {
+        await manager.query(
+          `UPDATE survey_attachments
+              SET file_name = $1, storage_path = $2, captured_at = $3,
+                  photo_type = $4, mime_type = $5, size_bytes = $6, sha256 = $7,
+                  latitude = $8, longitude = $9, accuracy_m = $10,
+                  uploaded_by = $11, source_photo_id = $12
+            WHERE id = $13`,
+          [`${question.question_code}.jpg`, photo.storage_key, photo.captured_at,
+            photo.photo_type, photo.mime_type, photo.size_bytes, photo.sha256.trim(),
+            photo.latitude, photo.longitude, photo.accuracy_m, ownerId, photoId, attachments[0].id],
+        );
+      } else {
+        await manager.query(
+          `INSERT INTO survey_attachments
+             (response_id, section_code, file_type, file_name, storage_path, captured_at,
+              photo_type, mime_type, size_bytes, sha256, latitude, longitude, accuracy_m, uploaded_by,
+              source_photo_id)
+           VALUES ($1, 'L', 'IMAGE', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          [responseId, `${question.question_code}.jpg`, photo.storage_key, photo.captured_at,
+            photo.photo_type, photo.mime_type, photo.size_bytes, photo.sha256.trim(),
+            photo.latitude, photo.longitude, photo.accuracy_m, ownerId, photoId],
+        );
+      }
       await manager.query('DELETE FROM survey_photo_uploads WHERE photo_id = $1', [photoId]);
     }
   }
 
-  async getAttachment(photoId: string, ownerId: string, canReviewAll: boolean) {
+  async getAttachment(photoId: string, user: PhotoAccessUser) {
+    const canReviewDistrict = user.role_code === 'SUPERVISOR' &&
+      user.permissions?.includes('SURVEY_CONFIRM');
+    const scope = canReviewDistrict
+      ? scopeByDistricts(user, 'response.district_id', 2)
+      : null;
     const rows: Array<{ storage_path: string; surveyor_id: string; photo_type: string }> = await this.dataSource.query(
       `SELECT a.storage_path, a.photo_type, r.surveyor_id
          FROM survey_attachments a
          JOIN survey_responses r ON r.id = a.response_id
-        WHERE a.id = $1`,
-      [photoId],
+        WHERE a.id = $1
+          AND ${
+            user.role_code === 'ADMIN'
+              ? 'TRUE'
+              : scope
+                ? scope.where
+                : 'r.surveyor_id = $2'
+          }`,
+      user.role_code === 'ADMIN' ? [photoId] : [photoId, ...(scope?.parameters ?? [user.user_id])],
     );
     const attachment = rows[0];
-    if (!attachment || (!canReviewAll && attachment.surveyor_id !== ownerId)) {
+    if (!attachment) {
       throw new NotFoundException('Photo attachment not found.');
     }
     return this.storage.read(attachment.storage_path);
   }
 
-  async listUnitAttachments(unitId: string, ownerId: string, canReviewAll: boolean) {
+  async listUnitAttachments(unitId: string, user: PhotoAccessUser) {
+    const canReviewDistrict = user.role_code === 'SUPERVISOR' &&
+      user.permissions?.includes('SURVEY_CONFIRM');
+    const scope = canReviewDistrict
+      ? scopeByDistricts(user, 'response.district_id', 2)
+      : null;
     return this.dataSource.query(
       `SELECT a.id, a.photo_type, a.captured_at, a.latitude, a.longitude, a.accuracy_m
          FROM survey_attachments a
          JOIN survey_responses r ON r.id = a.response_id
+         JOIN industrial_units unit ON unit.id = r.unit_id
         WHERE r.unit_id = $1
-          AND ($3::boolean = true OR r.surveyor_id = $2)
+          AND r.district_id = unit.district_id
+          AND ${
+            user.role_code === 'ADMIN'
+              ? 'TRUE'
+              : scope
+                ? scope.where
+                : 'r.surveyor_id = $2'
+          }
         ORDER BY a.created_at, a.id`,
-      [unitId, ownerId, canReviewAll],
+      user.role_code === 'ADMIN'
+        ? [unitId]
+        : [unitId, ...(scope?.parameters ?? [user.user_id])],
     );
   }
 }

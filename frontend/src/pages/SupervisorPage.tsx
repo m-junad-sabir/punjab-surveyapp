@@ -1,34 +1,42 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useSurvey } from '../context/SurveyContext';
-import type { IndustrialUnit } from '../types';
+import { useAuth } from '../context/AuthContext';
+import { queryKeys } from '../lib/queryCache';
+import { ListSkeleton } from '../components/PageSkeleton';
 
 export default function SupervisorPage() {
   const { isOnline } = useSurvey();
-  const [units, setUnits] = useState<IndustrialUnit[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { user } = useAuth();
   const [filter, setFilter] = useState<'all' | 'pending' | 'verified'>('pending');
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  const load = () => {
-    if (!isOnline) { setLoading(false); return; }
-    setLoading(true);
-    api.units.list()
-      .then(setUnits)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  useEffect(() => { load(); }, [isOnline]);
-
-  const filtered = units.filter((u) => {
-    if (filter === 'pending')  return u.approval_status === 'PENDING';
-    if (filter === 'verified') return u.approval_status === 'CONFIRMED';
-    return true;
+  const status = filter === 'pending'
+    ? 'PENDING'
+    : filter === 'verified'
+      ? 'CONFIRMED'
+      : undefined;
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: queryKeys.units(user?.user_id ?? '', page, 50, status, debouncedSearch),
+    queryFn: () => api.units.list(page, 50, status, debouncedSearch),
+    enabled: isOnline && Boolean(user?.user_id),
   });
+  const units = data?.items ?? [];
+  const totalPages = data?.total_pages ?? 0;
+  const pendingCount = data?.pending_count ?? 0;
 
-  const pendingCount = units.filter((u) => u.approval_status === 'PENDING').length;
+  useEffect(() => {
+    if (data && page > Math.max(data.total_pages, 1)) setPage(Math.max(data.total_pages, 1));
+  }, [data, page]);
 
   return (
     <div>
@@ -37,7 +45,9 @@ export default function SupervisorPage() {
           <h1>Approval Queue</h1>
           <p className="text-muted" style={{ marginTop: 4 }}>{pendingCount} unit{pendingCount !== 1 ? 's' : ''} pending review</p>
         </div>
-        <button className="btn btn-outline btn-sm" onClick={load}>🔄 Refresh</button>
+        <button className="btn btn-outline btn-sm" onClick={() => void refetch()} disabled={!isOnline || isFetching}>
+          {isFetching ? 'Refreshing…' : '🔄 Refresh'}
+        </button>
       </div>
 
       {!isOnline && (
@@ -46,7 +56,7 @@ export default function SupervisorPage() {
         </div>
       )}
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error">{error instanceof Error ? error.message : 'Unable to load industrial units.'}</div>}
 
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
@@ -54,7 +64,7 @@ export default function SupervisorPage() {
           <button
             key={f}
             className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setFilter(f)}
+            onClick={() => { setPage(1); setFilter(f); }}
           >
             {f.charAt(0).toUpperCase() + f.slice(1)}
             {f === 'pending' && pendingCount > 0 && (
@@ -66,9 +76,23 @@ export default function SupervisorPage() {
         ))}
       </div>
 
-      {loading ? (
-        <div className="loading-center"><div className="spinner" /><span>Loading units…</span></div>
-      ) : filtered.length === 0 ? (
+      <div style={{ marginBottom: 16 }}>
+        <input
+          className="form-input"
+          type="search"
+          aria-label="Search by unit or response ID"
+          placeholder="Search PIU unit ID or PIS response ID"
+          value={search}
+          onChange={(event) => {
+            setPage(1);
+            setSearch(event.target.value);
+          }}
+        />
+      </div>
+
+      {isLoading && !data ? (
+        <ListSkeleton rows={5} />
+      ) : units.length === 0 ? (
         <div className="empty-state">
           <div className="icon">{filter === 'pending' ? '✅' : '🏭'}</div>
           <h3>{filter === 'pending' ? 'All units approved!' : 'No units found'}</h3>
@@ -76,7 +100,7 @@ export default function SupervisorPage() {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filtered.map((unit) => (
+          {units.map((unit) => (
             <div key={unit.id} className="card" style={{ padding: '14px 18px' }}>
               <div className="flex items-center justify-between">
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -93,7 +117,8 @@ export default function SupervisorPage() {
                     </span>
                   </div>
                   <div className="text-small text-muted" style={{ marginTop: 4 }}>
-                    <span>{unit.unit_code ?? '—'}</span>
+                    <span>{unit.unit_code ?? 'Unit ID pending district code'}</span>
+                    {unit.response_code && <span> · {unit.response_code}</span>}
                     <span> • {new Date(unit.created_at).toLocaleDateString()}</span>
                   </div>
                 </div>
@@ -103,6 +128,26 @@ export default function SupervisorPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {!isLoading && totalPages > 1 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
+          <button
+            className="btn btn-outline btn-sm"
+            onClick={() => setPage((current) => current - 1)}
+            disabled={page <= 1}
+          >
+            ‹ Previous
+          </button>
+          <span className="text-small text-muted">Page {page} of {totalPages}</span>
+          <button
+            className="btn btn-outline btn-sm"
+            onClick={() => setPage((current) => current + 1)}
+            disabled={page >= totalPages || isFetching}
+          >
+            Next ›
+          </button>
         </div>
       )}
     </div>

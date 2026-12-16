@@ -44,10 +44,18 @@ async function bootstrap() {
   if (corsOrigins.length === 0) {
     throw new Error('CORS_ORIGIN must be set in production (comma-separated list of allowed origins).');
   }
+  if (isProduction && process.env.DATABASE_URL) {
+    const databaseHost = new URL(process.env.DATABASE_URL).hostname.toLowerCase();
+    if (databaseHost.endsWith('.neon.tech') && !databaseHost.includes('-pooler')) {
+      logger.warn('DATABASE_URL appears to use a direct Neon endpoint; verify whether the pooled endpoint is more appropriate for Render.');
+    }
+  }
 
   const app = await NestFactory.create(AppModule, {
     logger: ['log', 'error', 'warn'],
   });
+
+  app.use(require('compression')());
 
   // ── JSON body limit; photo data is uploaded separately as multipart ────────
   app.use(require('express').json({ limit: '2mb' }));
@@ -59,6 +67,7 @@ async function bootstrap() {
   app.enableCors({
     origin:  corsOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    exposedHeaders: ['ETag', 'Server-Timing'],
   });
 
   // ── Global validation pipe ─────────────────────────────────────────────────
