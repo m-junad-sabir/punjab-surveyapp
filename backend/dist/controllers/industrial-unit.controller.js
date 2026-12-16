@@ -59,6 +59,7 @@ let IndustrialUnitController = class IndustrialUnitController {
 exports.IndustrialUnitController = IndustrialUnitController;
 __decorate([
     (0, common_1.Get)(),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.view_own'),
     __param(0, (0, user_decorator_1.CurrentUser)()),
     __param(1, (0, common_1.Query)('page')),
     __param(2, (0, common_1.Query)('limit')),
@@ -70,6 +71,7 @@ __decorate([
 ], IndustrialUnitController.prototype, "findAll", null);
 __decorate([
     (0, common_1.Get)(':id'),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.view_own'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
@@ -78,7 +80,7 @@ __decorate([
 ], IndustrialUnitController.prototype, "findOne", null);
 __decorate([
     (0, common_1.Post)(':id/approve'),
-    (0, permissions_decorator_1.RequirePermissions)('SURVEY_CONFIRM'),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.approve'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, user_decorator_1.CurrentUser)()),
@@ -88,7 +90,7 @@ __decorate([
 ], IndustrialUnitController.prototype, "approve", null);
 __decorate([
     (0, common_1.Post)(':id/reject'),
-    (0, permissions_decorator_1.RequirePermissions)('SURVEY_CONFIRM'),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.reject'),
     (0, common_1.UsePipes)(new common_1.ValidationPipe({
         whitelist: true,
         transform: true,

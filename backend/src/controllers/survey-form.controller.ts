@@ -17,7 +17,7 @@ export class SurveyFormController {
    */
   @Get('active')
   @UseGuards(RbacGuard)
-  @RequirePermissions('SURVEY_SUBMIT')
+  @RequirePermissions('surveys.submit')
   async getActiveForm(@Req() request: Request, @Res() response: Response): Promise<void> {
     const form = await this.formService.getActiveForm();
     const etag = surveyFormEtag(form);

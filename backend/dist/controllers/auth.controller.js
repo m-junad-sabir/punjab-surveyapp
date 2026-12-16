@@ -36,7 +36,7 @@ let AuthController = class AuthController {
     async changePassword(user, body) {
         return this.authService.changePassword(user.user_id, body);
     }
-    async register(body) {
+    async register(user, body) {
         const dto = {
             username: body.username,
             full_name: body.full_name,
@@ -45,7 +45,7 @@ let AuthController = class AuthController {
             password: body.password,
             role_code: body.role_code,
         };
-        return this.authService.register(dto);
+        return this.authService.register(dto, user.user_id);
     }
     async listRoles() {
         return this.authService.listRoles();
@@ -53,8 +53,8 @@ let AuthController = class AuthController {
     async listUsers() {
         return this.authService.listUsers();
     }
-    async setUserStatus(userId, body) {
-        return this.authService.setActiveStatus(userId, body.is_active);
+    async setUserStatus(userId, body, user) {
+        return this.authService.setActiveStatus(userId, body.is_active, user.user_id);
     }
     async me(user) {
         return this.authService.getCurrentUser(user.user_id);
@@ -83,16 +83,17 @@ __decorate([
 __decorate([
     (0, common_1.Post)('register'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('USER_CREATE'),
-    __param(0, (0, common_1.Body)()),
+    (0, permissions_decorator_1.RequirePermissions)('users.create'),
+    __param(0, (0, user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "register", null);
 __decorate([
     (0, common_1.Get)('roles'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('USER_CREATE'),
+    (0, permissions_decorator_1.RequirePermissions)('roles.view'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
@@ -100,7 +101,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('users'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('USER_CREATE'),
+    (0, permissions_decorator_1.RequirePermissions)('users.view'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
@@ -108,11 +109,12 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('users/:id/status'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('USER_REMOVE'),
+    (0, permissions_decorator_1.RequirePermissions)('users.deactivate'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
+    __param(2, (0, user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:paramtypes", [String, Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "setUserStatus", null);
 __decorate([

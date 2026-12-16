@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownToLine, ArrowRight, Bell, Building2, CalendarDays, ChartNoAxesCombined,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, ClipboardCheck,
@@ -12,14 +13,31 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { divisions, records, summarize, completion, formatNumber as fmt, progressColor, statusLabels, type SurveyRecord, type SurveyStatus } from "@/lib/demo-data";
 import { MonthlyChart, DonutChart } from "./charts";
+import { useDashboardAuth } from "@/context/auth-context";
+import { Can, PermissionGuard } from "./permission-guard";
 
 const SurveyMap = dynamic(() => import("./survey-map"), { ssr: false, loading: () => <div className="map-loading"><Globe2 size={30} /><span>Loading Punjab survey map...</span></div> });
 const navigation: { group: string; links: [string, LucideIcon][] }[] = [
   { group: "OVERVIEW", links: [["Dashboard", LayoutDashboard]] },
   { group: "FIELD OPERATIONS", links: [["Division Progress", ChartNoAxesCombined], ["District Progress", Building2], ["Enumerator Tracking", Users], ["Survey Records", ClipboardList], ["Field Quality Control", ShieldCheck]] },
   { group: "DATA & GEOGRAPHY", links: [["Industrial Units", Factory], ["GIS Mapping", Map], ["Data Validation", FileCheck2], ["Reports & Exports", FileChartColumn]] },
-  { group: "ADMINISTRATION", links: [["User Management", Users], ["Settings", Settings], ["Help & Support", CircleHelp]] },
+  { group: "ADMINISTRATION", links: [["User Management", Users], ["Role Permissions", ShieldCheck], ["Settings", Settings], ["Help & Support", CircleHelp]] },
 ];
+const NAV_PERMISSIONS: Record<string, string> = {
+  Dashboard: "page.dashboard.view",
+  "Division Progress": "page.surveys.view",
+  "District Progress": "page.surveys.view",
+  "Enumerator Tracking": "page.assignments.view",
+  "Survey Records": "page.surveys.view",
+  "Field Quality Control": "page.surveys.view",
+  "Industrial Units": "page.industrial_units.view",
+  "GIS Mapping": "page.industrial_units.view",
+  "Data Validation": "page.surveys.view",
+  "Reports & Exports": "page.reports.view",
+  "User Management": "page.users.view",
+  "Settings": "page.settings.view",
+  "Help & Support": "page.help.view",
+};
 
 function Panel({ title, subtitle, icon: Icon, action, children, className = "" }: { title: string; subtitle?: string; icon?: LucideIcon; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return <section className={`panel ${className}`}><div className="panel-heading"><div><h2>{Icon && <Icon size={15} />}{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>{children}</section>;
@@ -49,6 +67,12 @@ function exportCsv(rows: SurveyRecord[]) {
 }
 
 export default function Dashboard() {
+  return <PermissionGuard perm="page.dashboard.view"><DashboardContent /></PermissionGuard>;
+}
+
+function DashboardContent() {
+  const { user, hasPermission, logout } = useDashboardAuth();
+  const router = useRouter();
   const [selected, setSelected] = useState("All divisions");
   const [nav, setNav] = useState("Dashboard");
   const [sidebar, setSidebar] = useState(false);
@@ -83,7 +107,19 @@ export default function Dashboard() {
     `${r.name} ${r.district} ${r.tehsil} ${r.surveyor} ${r.id}`.toLowerCase().includes(search.toLowerCase())
   ), [selected, status, period, search]);
   const changeDivision = (s: string) => { setSelected(s); setPage(0); };
-  const navigate = (name: string) => { setNav(name); setSidebar(false); setPage(0); setSearch(""); setStatus("All statuses"); };
+  const navigate = (name: string) => {
+    if (name === "Role Permissions") {
+      router.push("/admin/roles");
+      setSidebar(false);
+      return;
+    }
+    if (!hasPermission(NAV_PERMISSIONS[name] ?? "page.dashboard.view")) return;
+    setNav(name);
+    setSidebar(false);
+    setPage(0);
+    setSearch("");
+    setStatus("All statuses");
+  };
   const allRecordView = ["Survey Records", "Industrial Units", "Data Validation", "Field Quality Control"].includes(nav);
   const mapView = nav === "GIS Mapping";
   const progressView = ["Division Progress", "District Progress"].includes(nav);
@@ -104,7 +140,7 @@ export default function Dashboard() {
     <div className="panel-footnote"><span><span className="tiny-dot" />Click a division to explore its survey activity</span></div>
   </Panel>;
 
-  const surveysPanel = <Panel title={allRecordView ? nav : "Recent survey submissions"} subtitle={allRecordView ? "Search and inspect the demonstration survey register" : "Latest field submissions and review status"} icon={ClipboardList} className="surveys-panel" action={<button className="text-btn" onClick={() => allRecordView ? exportCsv(filtered) : navigate("Survey Records")}>{allRecordView ? "Export CSV" : "View all"}<ArrowRight size={13} /></button>}>
+  const surveysPanel = <Panel title={allRecordView ? nav : "Recent survey submissions"} subtitle={allRecordView ? "Search and inspect the demonstration survey register" : "Latest field submissions and review status"} icon={ClipboardList} className="surveys-panel" action={allRecordView ? <Can perm="export.excel"><button className="text-btn" onClick={() => exportCsv(filtered)}>Export CSV <ArrowRight size={13} /></button></Can> : <button className="text-btn" onClick={() => navigate("Survey Records")}>View all <ArrowRight size={13} /></button>}>
     {allRecordView && <div className="record-controls"><div className="search-field"><Search size={15} /><input placeholder="Search unit, district, surveyor..." aria-label="Search survey records" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} /></div><select aria-label="Survey status" value={status} onChange={e => { setStatus(e.target.value); setPage(0); }}><option>All statuses</option>{Object.entries(statusLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>}
     <div className="table-scroll"><table className="records-table"><thead><tr><th>DATE & TIME</th><th>DISTRICT / TEHSIL</th><th>INDUSTRIAL UNIT</th><th>SURVEYOR</th><th>STATUS</th><th /></tr></thead><tbody>{recent.map(r => <tr key={r.id} onClick={() => setDetail(r)}><td>{displayDate(r.submitted_at)}<span className="cell-secondary">2026 · PKT</span></td><td>{r.district}<span className="cell-secondary">{r.tehsil}</span></td><td><b>{r.name}</b><span className="cell-secondary">{r.id}</span></td><td><span className="surveyor-badge">{r.surveyor}</span></td><td><Status status={r.status} /></td><td><button className="icon-btn" aria-label={`View ${r.name}`} onClick={e => { e.stopPropagation(); setDetail(r); }}><ChevronRight size={15} /></button></td></tr>)}</tbody></table>{recent.length === 0 && <div className="empty-state"><Search size={26} /><h3>No matching submissions</h3><p>Try another division, status, or search term.</p></div>}</div>
     <div className="table-footer"><span>Showing {filtered.length ? page * pageSize + 1 : 0}-{Math.min((page + 1) * pageSize, filtered.length)} of {filtered.length} demo records</span><div><button className="icon-btn" disabled={page === 0} aria-label="Previous page" onClick={() => setPage(page - 1)}><ChevronLeft size={15} /></button><span>{page + 1}</span><button className="icon-btn" disabled={(page + 1) * pageSize >= filtered.length} aria-label="Next page" onClick={() => setPage(page + 1)}><ChevronRight size={15} /></button></div></div>
@@ -115,28 +151,35 @@ export default function Dashboard() {
     <aside className={`sidebar ${sidebar ? "sidebar-open" : ""}`}>
       <a className="brand" href="/" aria-label="Punjab Industries dashboard"><span className="brand-mark"><Factory size={27} strokeWidth={1.5} /><span className="brand-mark-ring" /></span><span><b>INDUSTRIES</b><small>GOVERNMENT OF PUNJAB</small></span></a>
       <div className="workspace-label"><span className="workspace-avatar">PI</span><div><b>Punjab Industrial Survey</b><small>Field monitoring workspace</small></div><ChevronDown size={13} /></div>
-      <nav>{navigation.map(group => <div className="nav-group" key={group.group}><p>{group.group}</p>{group.links.map(([name, Icon]) => <button key={name} onClick={() => navigate(name)} className={`nav-link ${nav === name ? "active" : ""}`}><Icon size={17} strokeWidth={1.7} /><span>{name}</span>{name === "Dashboard" && <span className="nav-active-dot" />}{name === "Data Validation" && <span className="nav-count">12</span>}</button>)}</div>)}</nav>
+      <nav>{navigation.map(group => {
+        const links = group.links.filter(([name]) =>
+          name === "Role Permissions"
+            ? hasPermission("permissions.manage") && hasPermission("page.roles.view")
+            : hasPermission(NAV_PERMISSIONS[name] ?? "page.dashboard.view"),
+        );
+        return links.length ? <div className="nav-group" key={group.group}><p>{group.group}</p>{links.map(([name, Icon]) => <button key={name} onClick={() => navigate(name)} className={`nav-link ${nav === name ? "active" : ""}`}><Icon size={17} strokeWidth={1.7} /><span>{name}</span>{name === "Dashboard" && <span className="nav-active-dot" />}{name === "Data Validation" && <span className="nav-count">12</span>}</button>)}</div> : null;
+      })}</nav>
       <div className="sidebar-bottom"><div className="survey-round"><span><i className="live-dot" />SURVEY ROUND 2026</span><b>Building Punjab&apos;s industrial future.</b><div className="sidebar-round-progress"><span /></div><small>Demonstration workspace</small></div><div className="partner"><span className="nespak-mark">N</span><span>NESPAK<small>Engineering a better tomorrow</small></span><ShieldCheck size={17} /></div></div>
     </aside>
     <div className="main-shell">
-      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><div className="breadcrumb">Punjab Industrial Survey <ChevronRight size={12} /><span>{nav}</span></div></div><div className="topbar-right"><span className="prototype-badge"><i />DEMO PROTOTYPE</span><div className="notification-wrap"><button className="notification-btn" aria-label="Notifications" onClick={() => setNotice(!notice)}><Bell size={19} /><i /></button>{notice && <div className="notification-popover"><b>Field activity preview</b><p>{filtered.length} demo submissions are available for the selected filters.</p><small>This is a prototype. No live alerts are connected.</small></div>}</div><div className="header-divider" /><div className="user-avatar">PM</div><div className="user-info"><b>Project Manager</b><span>Directorate of Industries</span></div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><div className="breadcrumb">Punjab Industrial Survey <ChevronRight size={12} /><span>{nav}</span></div></div><div className="topbar-right"><span className="prototype-badge"><i />DEMO PROTOTYPE</span><div className="notification-wrap"><button className="notification-btn" aria-label="Notifications" onClick={() => setNotice(!notice)}><Bell size={19} /><i /></button>{notice && <div className="notification-popover"><b>Field activity preview</b><p>{filtered.length} demo submissions are available for the selected filters.</p><small>This is a prototype. No live alerts are connected.</small></div>}</div><div className="header-divider" /><div className="user-avatar">{user?.full_name?.slice(0, 2).toUpperCase() ?? "?"}</div><div className="user-info"><b>{user?.full_name}</b><span>{user?.role_name}</span></div><button className="dashboard-sign-out" onClick={logout}>Sign out</button></div></header>
       <main>
-        <div className="page-heading"><div><div className="eyebrow"><span />FIELD MONITORING DASHBOARD</div><h1>{nav === "Dashboard" ? "Industrial Survey - Punjab" : nav}</h1><p>One province. Every industry. <span>A clearer picture of progress.</span></p></div><button className="btn btn-white" onClick={() => exportCsv(filtered)}><ArrowDownToLine size={15} />Export report</button></div>
+        <div className="page-heading"><div><div className="eyebrow"><span />FIELD MONITORING DASHBOARD</div><h1>{nav === "Dashboard" ? "Industrial Survey - Punjab" : nav}</h1><p>One province. Every industry. <span>A clearer picture of progress.</span></p></div><Can perm="export.excel"><button className="btn btn-white" onClick={() => exportCsv(filtered)}><ArrowDownToLine size={15} />Export report</button></Can></div>
         <div className="filter-bar"><div className="filter-left"><span className="filter-label"><SlidersHorizontal size={15} />Filter by</span><label className="filter-select"><MapPin size={14} /><select aria-label="Division" value={selected} onChange={e => changeDivision(e.target.value)}><option>All divisions</option>{divisions.map(d => <option key={d.name}>{d.name}</option>)}</select></label><label className="filter-select date-select"><CalendarDays size={14} /><select aria-label="Reporting period" value={period} onChange={e => { setPeriod(e.target.value); setPage(0); }}><option value="full">01 Jun - 03 Nov 2026</option><option value="2026-11">November 2026</option><option value="today">03 Nov 2026 only</option></select></label>{(selected !== "All divisions" || period !== "full") && <button className="text-btn" onClick={() => { changeDivision("All divisions"); setPeriod("full"); }}>Reset <X size={12} /></button>}</div><span className="snapshot-label"><i className="live-dot" />Demo snapshot · 03 Nov 2026</span></div>
         {period !== "full" && <div className="filter-note"><ListFilter size={14} />Date filter applies to the submission register and activity log. Coverage indicators are cumulative demo totals.</div>}
         <div className="kpi-grid">
-          <Kpi title="Total industrial units" value={fmt(totals.assigned)} detail="Assigned survey universe" percent={100} color="#327bd3" icon={Factory} foot="TARGET" />
-          <Kpi title="Surveys confirmed" value={fmt(totals.completed)} detail={`${pct}% of assigned units`} percent={pct} color="#11a57c" icon={CircleCheck} foot={`${pct}%`} />
-          <Kpi title="In progress" value={fmt(totals.inProgress)} detail="Draft / fieldwork underway" percent={totals.inProgress / totals.assigned * 100} color="#ed9738" icon={Clock3} foot="IN FIELD" />
-          <Kpi title="Awaiting survey" value={fmt(totals.pending)} detail="Assigned units not yet visited" percent={totals.pending / totals.assigned * 100} color="#e16872" icon={ClipboardList} foot="PENDING" />
-          <Kpi title="Active enumerators" value={`${totals.active} / ${totals.enumerators}`} detail={`${activePct}% deployment rate`} percent={activePct} color="#8c63d7" icon={Users} foot="DEPLOYED" />
-          <Kpi title="Days elapsed" value="156 / 334" detail="01 Jun 2026 - 30 Apr 2027" percent={46.7} color="#2a669c" icon={CalendarDays} foot="46.7%" />
+          <Can perm="widget.kpi_coverage.view"><Kpi title="Total industrial units" value={fmt(totals.assigned)} detail="Assigned survey universe" percent={100} color="#327bd3" icon={Factory} foot="TARGET" /></Can>
+          <Can perm="widget.kpi_coverage.view"><Kpi title="Surveys confirmed" value={fmt(totals.completed)} detail={`${pct}% of assigned units`} percent={pct} color="#11a57c" icon={CircleCheck} foot={`${pct}%`} /></Can>
+          <Can perm="widget.kpi_coverage.view"><Kpi title="In progress" value={fmt(totals.inProgress)} detail="Draft / fieldwork underway" percent={totals.inProgress / totals.assigned * 100} color="#ed9738" icon={Clock3} foot="IN FIELD" /></Can>
+          <Can perm="widget.kpi_pending_reviews.view"><Kpi title="Awaiting survey" value={fmt(totals.pending)} detail="Assigned units not yet visited" percent={totals.pending / totals.assigned * 100} color="#e16872" icon={ClipboardList} foot="PENDING" /></Can>
+          <Can perm="widget.kpi_surveyors.view"><Kpi title="Active enumerators" value={`${totals.active} / ${totals.enumerators}`} detail={`${activePct}% deployment rate`} percent={activePct} color="#8c63d7" icon={Users} foot="DEPLOYED" /></Can>
+          <Can perm="widget.kpi_coverage.view"><Kpi title="Days elapsed" value="156 / 334" detail="01 Jun 2026 - 30 Apr 2027" percent={46.7} color="#2a669c" icon={CalendarDays} foot="46.7%" /></Can>
         </div>
-        {demoNotice ? <Panel title={nav} icon={CircleHelp} className="information-panel"><span className="info-hero"><ShieldCheck size={35} /></span><h2>{nav === "Help & Support" ? "Your survey command center" : `${nav} preview`}</h2><p>{nav === "Help & Support" ? "Explore the dashboard, click a division on the map, filter survey records, open a submission, and export a CSV for your client demonstration." : "This presentation prototype is read-only. User administration and persistent configuration will be connected with the authenticated backend in the next phase."}</p><button className="btn btn-primary" onClick={() => navigate("Dashboard")}>Back to dashboard <ArrowRight size={15} /></button></Panel> :
+        {demoNotice ? <Panel title={nav} icon={CircleHelp} className="information-panel"><span className="info-hero"><ShieldCheck size={35} /></span><h2>{nav === "Help & Support" ? "Your survey command center" : `${nav} preview`}</h2><p>{nav === "Help & Support" ? "Explore the dashboard, click a division on the map, filter survey records, open a submission, and export a CSV for your client demonstration." : "This presentation prototype is read-only. User-account administration and persistent settings remain unconnected; role permissions are managed on the Roles & Permissions page."}</p><button className="btn btn-primary" onClick={() => navigate("Dashboard")}>Back to dashboard <ArrowRight size={15} /></button></Panel> :
         allRecordView ? surveysPanel :
         mapView ? mapPanel :
         nav === "Enumerator Tracking" ? <Panel title="Enumerator deployment by division" icon={Users}><div className="table-scroll"><table className="deployment-table"><thead><tr><th>DIVISION</th><th>ASSIGNED</th><th>ACTIVE</th><th>NOT ACTIVE</th><th>DEPLOYMENT</th></tr></thead><tbody>{chosen.map(d => <tr key={d.name}><td>{d.name}</td><td>{d.enumerators}</td><td>{d.active}</td><td>{d.enumerators - d.active}</td><td><span className="status status-confirmed">{Math.round(d.active / d.enumerators * 100)}%</span></td></tr>)}</tbody></table></div></Panel> :
-        nav === "Reports & Exports" ? <Panel title="Survey reporting center" icon={FileChartColumn} className="reports-panel"><div className="report-card"><FileChartColumn size={35} /><h3>Survey submission register</h3><p>Download {filtered.length} demonstration records for {selected.toLowerCase()}. Includes geography, unit details, surveyor and review status.</p><button className="btn btn-primary" onClick={() => exportCsv(filtered)}><ArrowDownToLine size={16} />Download CSV</button><small>Sample data only · CSV format · Current filters applied</small></div></Panel> :
+        nav === "Reports & Exports" ? <Panel title="Survey reporting center" icon={FileChartColumn} className="reports-panel"><div className="report-card"><FileChartColumn size={35} /><h3>Survey submission register</h3><p>Download {filtered.length} demonstration records for {selected.toLowerCase()}. Includes geography, unit details, surveyor and review status.</p><Can perm="export.excel"><button className="btn btn-primary" onClick={() => exportCsv(filtered)}><ArrowDownToLine size={16} />Download CSV</button></Can><small>Sample data only · CSV format · Current filters applied</small></div></Panel> :
         <><div className={`dashboard-grid ${progressView ? "progress-view" : ""}`}>
           {mapPanel}{summaryPanel}
           <Panel title="Monthly progress" subtitle="Confirmed survey trend · Jun - Nov 2026" icon={TrendingUp} className="monthly-panel" action={<select aria-label="Monthly chart metric" value={monthlyMode} onChange={e => setMonthlyMode(e.target.value)}><option value="monthly">Monthly</option><option value="cumulative">Cumulative</option></select>}><div className="monthly-highlight"><strong>{fmt(Math.round(totals.completed * 0.26))}</strong><span><TrendingUp size={12} />November sample</span></div><div className="monthly-chart"><MonthlyChart total={totals.completed} mode={monthlyMode} /></div><div className="chart-legend"><span><i style={{ background: "#3d8fe8" }} />Confirmed surveys</span><span><i className="line-key" />Share of period total</span></div></Panel>

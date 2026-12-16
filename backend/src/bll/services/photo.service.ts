@@ -197,7 +197,7 @@ export class PhotoService {
 
   async getAttachment(photoId: string, user: PhotoAccessUser) {
     const canReviewDistrict = user.role_code === 'SUPERVISOR' &&
-      user.permissions?.includes('SURVEY_CONFIRM');
+      user.permissions?.includes('surveys.view_team');
     const scope = canReviewDistrict
       ? scopeByDistricts(user, 'response.district_id', 2)
       : null;
@@ -224,7 +224,7 @@ export class PhotoService {
 
   async listUnitAttachments(unitId: string, user: PhotoAccessUser) {
     const canReviewDistrict = user.role_code === 'SUPERVISOR' &&
-      user.permissions?.includes('SURVEY_CONFIRM');
+      user.permissions?.includes('surveys.view_team');
     const scope = canReviewDistrict
       ? scopeByDistricts(user, 'response.district_id', 2)
       : null;

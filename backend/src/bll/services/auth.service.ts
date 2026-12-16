@@ -12,6 +12,8 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { User } from '../../dal/entities/user.entity';
 import { performance } from 'perf_hooks';
+import { loadEffectivePermissions } from '../../common/utils/permissions';
+import { writeUserAdminAudit } from '../../common/utils/user-admin-audit';
 
 export interface RegisterDto {
   username: string;
@@ -56,7 +58,10 @@ export class AuthService {
   ) {}
 
   // ── Register ────────────────────────────────────────────────────────────────
-  async register(dto: RegisterDto): Promise<{ message: string; id: string; username: string }> {
+  async register(
+    dto: RegisterDto,
+    actorUserId: string,
+  ): Promise<{ message: string; id: string; username: string }> {
     const conditions: object[] = [{ username: dto.username }];
     if (dto.email) conditions.push({ email: dto.email });
 
@@ -83,7 +88,23 @@ export class AuthService {
       is_active:    true,
     });
 
-    const saved = await this.userRepo.save(user);
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const created = await manager.getRepository(User).save(user);
+      await writeUserAdminAudit(manager, {
+        actorUserId,
+        targetUserId: created.id,
+        action: 'USER_CREATED',
+        entityType: 'user',
+        entityId: created.id,
+        newData: {
+          username: created.username,
+          full_name: created.full_name,
+          role_id: created.role_id,
+          is_active: created.is_active,
+        },
+      });
+      return created;
+    });
     return { message: `User "${saved.username}" created`, id: saved.id, username: saved.username };
   }
 
@@ -142,13 +163,7 @@ export class AuthService {
 
     // Load permissions by role code
     const permissionsStartedAt = performance.now();
-    const rows: Array<{ code: string }> = await this.dataSource.query(
-      `SELECT p.code
-         FROM permissions p
-         JOIN role_permissions rp ON rp.permission_id = p.id
-        WHERE rp.role_id = $1`,
-      [user.role_id],
-    );
+    const permissions = await loadEffectivePermissions(this.dataSource, user.id);
     const permissionsQueryMs = performance.now() - permissionsStartedAt;
     const districtsStartedAt = performance.now();
     const districts = await this.listAssignedDistricts(user.id);
@@ -158,8 +173,6 @@ export class AuthService {
     this.logger.log(
       `${loginWarmth} login database query timings: user lookup=${userLookupMs.toFixed(1)} ms, permissions=${permissionsQueryMs.toFixed(1)} ms, districts=${districtsQueryMs.toFixed(1)} ms.`,
     );
-    const permissions = rows.map((r) => r.code);
-
     const payload = {
       sub:       user.id,
       user_id:   user.id,           // kept for frontend compatibility
@@ -196,15 +209,8 @@ export class AuthService {
       throw new UnauthorizedException('User account is inactive or no longer exists.');
     }
 
-    const [permissionRows, districts] = await Promise.all([
-      this.dataSource.query<Array<{ code: string }>>(
-        `SELECT permission.code
-           FROM permissions permission
-           JOIN role_permissions role_permission
-             ON role_permission.permission_id = permission.id
-          WHERE role_permission.role_id = $1`,
-        [user.role_id],
-      ),
+    const [permissions, districts] = await Promise.all([
+      loadEffectivePermissions(this.dataSource, user.id),
       this.listAssignedDistricts(user.id),
     ]);
 
@@ -214,7 +220,7 @@ export class AuthService {
       full_name: user.full_name,
       role_code: user.role?.code ?? '',
       role_name: user.role?.name ?? '',
-      permissions: permissionRows.map((row) => row.code),
+      permissions,
       districts,
       must_change_password: user.must_change_password,
     };
@@ -254,17 +260,40 @@ export class AuthService {
   }
 
   // ── Toggle active status ─────────────────────────────────────────────────────
-  async setActiveStatus(userId: string, isActive: boolean): Promise<{ message: string }> {
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+  async setActiveStatus(
+    userId: string,
+    isActive: boolean,
+    actorUserId: string,
+  ): Promise<{ message: string }> {
+    return this.dataSource.transaction(async (manager) => {
+      const rows: Array<{ id: string; username: string; is_active: boolean }> = await manager.query(
+        'SELECT id, username, is_active FROM users WHERE id = $1 FOR UPDATE',
+        [userId],
+      );
+      const user = rows[0];
+      if (!user) throw new NotFoundException('User not found');
+      if (user.is_active === isActive) {
+        return { message: `User "${user.username}" is already ${isActive ? 'active' : 'deactivated'}` };
+      }
 
-    const update: Partial<User> = { is_active: isActive };
-    if (!isActive) {
-      update.deactivated_at = new Date();
-      update.token_version  = user.token_version + 1;
-    }
-
-    await this.userRepo.update(userId, update);
-    return { message: `User "${user.username}" ${isActive ? 'activated' : 'deactivated'}` };
+      await manager.query(
+        `UPDATE users
+            SET is_active = $1,
+                deactivated_at = CASE WHEN $1 THEN NULL ELSE NOW() END,
+                token_version = token_version + 1
+          WHERE id = $2`,
+        [isActive, userId],
+      );
+      await writeUserAdminAudit(manager, {
+        actorUserId,
+        targetUserId: userId,
+        action: isActive ? 'USER_ACTIVATED' : 'USER_DEACTIVATED',
+        entityType: 'user',
+        entityId: userId,
+        oldData: { is_active: user.is_active },
+        newData: { is_active: isActive },
+      });
+      return { message: `User "${user.username}" ${isActive ? 'activated' : 'deactivated'}` };
+    });
   }
 }

@@ -82,12 +82,15 @@ export class AuthController {
 
   /**
    * POST /auth/register
-   * Requires USER_MANAGE permission — only DB Admin can create users.
+   * Requires users.create permission — only an authorized admin can create users.
    */
   @Post('register')
   @UseGuards(RbacGuard)
-  @RequirePermissions('USER_CREATE')
-  async register(@Body() body: RegisterBody) {
+  @RequirePermissions('users.create')
+  async register(
+    @CurrentUser() user: { user_id: string },
+    @Body() body: RegisterBody,
+  ) {
     const dto: RegisterDto = {
       username:  body.username,
       full_name: body.full_name,
@@ -96,40 +99,41 @@ export class AuthController {
       password:  body.password,
       role_code: body.role_code,
     };
-    return this.authService.register(dto);
+    return this.authService.register(dto, user.user_id);
   }
 
   @Get('roles')
   @UseGuards(RbacGuard)
-  @RequirePermissions('USER_CREATE')
+  @RequirePermissions('roles.view')
   async listRoles() {
     return this.authService.listRoles();
   }
 
   /**
    * GET /auth/users
-   * Requires USER_MANAGE permission — lists all users for the admin panel.
+   * Requires users.view permission — lists user accounts for administration.
    */
   @Get('users')
   @UseGuards(RbacGuard)
-  @RequirePermissions('USER_CREATE')
+  @RequirePermissions('users.view')
   async listUsers() {
     return this.authService.listUsers();
   }
 
   /**
    * PATCH /auth/users/:id/status
-   * Requires USER_MANAGE — activate or deactivate a user account.
+   * Requires users.deactivate — activate or deactivate a user account.
    * Body: { is_active: boolean }
    */
   @Patch('users/:id/status')
   @UseGuards(RbacGuard)
-  @RequirePermissions('USER_REMOVE')
+  @RequirePermissions('users.deactivate')
   async setUserStatus(
     @Param('id') userId: string,
     @Body() body: { is_active: boolean },
+    @CurrentUser() user: { user_id: string },
   ) {
-    return this.authService.setActiveStatus(userId, body.is_active);
+    return this.authService.setActiveStatus(userId, body.is_active, user.user_id);
   }
 
   /**

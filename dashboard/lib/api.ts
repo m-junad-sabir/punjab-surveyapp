@@ -1,0 +1,124 @@
+export interface DashboardUser {
+  user_id: string;
+  username: string;
+  full_name: string;
+  role_code: string;
+  role_name: string;
+  permissions: string[];
+  must_change_password?: boolean;
+}
+
+export interface PermissionDefinition {
+  code: string;
+  description: string;
+}
+
+export interface RolePermissionRow {
+  id: number;
+  code: string;
+  name: string;
+  permission_codes: string[];
+}
+
+export interface RolePermissionMatrix {
+  permissions: PermissionDefinition[];
+  roles: RolePermissionRow[];
+}
+
+export interface UserPermissionOverrides {
+  user: {
+    id: string;
+    username: string;
+    full_name: string;
+    role_code: string;
+  };
+  overrides: Array<{ code: string; effect: 'ALLOW' | 'DENY' }>;
+  effective_permission_codes: string[];
+}
+
+export interface DashboardAccount {
+  user_id: string;
+  username: string;
+  full_name: string;
+  role_name: string;
+  is_active: boolean;
+}
+
+export class DashboardApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'DashboardApiError';
+  }
+}
+
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3002'
+).replace(/\/+$/, '');
+
+async function request<T>(
+  path: string,
+  token?: string,
+  method = 'GET',
+  body?: unknown,
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
+  });
+  const text = await response.text();
+  let payload: { message?: string } | T | null = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text) as { message?: string } | T;
+    } catch {
+      if (response.ok) throw new Error('The API returned an invalid JSON response.');
+    }
+  }
+  if (!response.ok) {
+    const message = payload && typeof payload === 'object' && 'message' in payload
+      ? String(payload.message)
+      : `Dashboard API request failed (HTTP ${response.status}).`;
+    throw new DashboardApiError(message, response.status);
+  }
+  if (payload === null) throw new Error('The API returned an empty response.');
+  return payload as T;
+}
+
+export const dashboardApi = {
+  login: (username: string, password: string) =>
+    request<{ access_token: string; user: DashboardUser }>(
+      '/auth/login',
+      undefined,
+      'POST',
+      { username, password },
+    ),
+  me: (token: string) => request<DashboardUser>('/auth/me', token),
+  users: (token: string) => request<DashboardAccount[]>('/auth/users', token),
+  roleMatrix: (token: string) =>
+    request<RolePermissionMatrix>('/admin/roles/permissions', token),
+  saveRoleMatrix: (token: string, roles: Array<{ role_id: number; permission_codes: string[] }>) =>
+    request<RolePermissionMatrix>(
+      '/admin/roles/permissions',
+      token,
+      'PUT',
+      { roles },
+    ),
+  userOverrides: (token: string, userId: string) =>
+    request<UserPermissionOverrides>(`/admin/users/${encodeURIComponent(userId)}/permissions`, token),
+  saveUserOverrides: (
+    token: string,
+    userId: string,
+    overrides: Array<{ code: string; effect: 'ALLOW' | 'DENY' }>,
+  ) => request<UserPermissionOverrides>(
+    `/admin/users/${encodeURIComponent(userId)}/permissions`,
+    token,
+    'PUT',
+    { overrides },
+  ),
+};

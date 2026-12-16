@@ -40,9 +40,37 @@ CREATE TABLE users (
   supervisor_id uuid REFERENCES users(id),
   is_active boolean DEFAULT true NOT NULL,
   created_by uuid REFERENCES users(id),
+  token_version integer DEFAULT 0 NOT NULL,
+  must_change_password boolean DEFAULT false NOT NULL,
   created_at timestamptz DEFAULT now() NOT NULL,
   deactivated_at timestamptz
 );
+
+CREATE TABLE user_permissions (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  permission_id smallint NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
+  effect varchar(5) NOT NULL CHECK (effect IN ('ALLOW', 'DENY')),
+  updated_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  updated_at timestamptz DEFAULT now() NOT NULL,
+  PRIMARY KEY (user_id, permission_id)
+);
+
+CREATE TABLE user_admin_audit (
+  id bigserial NOT NULL PRIMARY KEY,
+  actor_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  target_user_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  action varchar(60) NOT NULL,
+  entity_type varchar(40) NOT NULL,
+  entity_id text,
+  old_data jsonb,
+  new_data jsonb,
+  created_at timestamptz DEFAULT now() NOT NULL
+);
+
+CREATE INDEX idx_user_admin_audit_actor_created
+  ON user_admin_audit (actor_user_id, created_at DESC);
+CREATE INDEX idx_user_admin_audit_target_created
+  ON user_admin_audit (target_user_id, created_at DESC);
 
 
 -- ===== M2: Geography =====

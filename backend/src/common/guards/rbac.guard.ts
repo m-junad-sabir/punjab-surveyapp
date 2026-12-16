@@ -10,6 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { canonicalPermissionCodes, loadEffectivePermissions } from '../utils/permissions';
 
 @Injectable()
 export class RbacGuard implements CanActivate {
@@ -49,7 +50,8 @@ export class RbacGuard implements CanActivate {
       throw new UnauthorizedException('Session is no longer valid. Please sign in again.');
     }
 
-    // Attach decoded user to request for use in @CurrentUser()
+    const userPermissions = await loadEffectivePermissions(this.dataSource, payload.sub);
+    payload.permissions = userPermissions;
     request.user = payload;
 
     // ── Permission check ────────────────────────────────────────────────────
@@ -63,8 +65,10 @@ export class RbacGuard implements CanActivate {
       return true;
     }
 
-    const userPermissions: string[] = payload.permissions ?? [];
-    const hasAll = required.every((p) => userPermissions.includes(p));
+    const effectivePermissions = new Set(userPermissions);
+    const hasAll = required.every((permission) =>
+      canonicalPermissionCodes(permission).every((code) => effectivePermissions.has(code)),
+    );
 
     if (!hasAll) {
       throw new ForbiddenException(

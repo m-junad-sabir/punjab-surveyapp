@@ -31,7 +31,7 @@ export class SyncController {
 
   @Post('photos')
   @UseGuards(RbacGuard)
-  @RequirePermissions('SURVEY_SUBMIT')
+  @RequirePermissions('surveys.submit')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 3 * 1024 * 1024 } }))
   @UsePipes(new ValidationPipe({
     whitelist: true,
@@ -54,7 +54,7 @@ export class SyncController {
    */
   @Post()
   @UseGuards(RbacGuard)
-  @RequirePermissions('SURVEY_SUBMIT')
+  @RequirePermissions('surveys.submit')
   @UsePipes(new ValidationPipe({
     whitelist: true,
     transform: true,
@@ -80,7 +80,7 @@ export class SyncController {
 
   @Get(':id')
   @UseGuards(RbacGuard)
-  @RequirePermissions('SURVEY_SUBMIT')
+  @RequirePermissions('surveys.view_own')
   async getReturnedResponse(@Param('id') id: string, @CurrentUser() user: any) {
     return this.syncService.getReturnedResponse(id, user.user_id);
   }
@@ -92,6 +92,7 @@ export class AttachmentController {
 
   @Get('unit/:unitId')
   @UseGuards(RbacGuard)
+  @RequirePermissions('surveys.view_own')
   async listUnitAttachments(
     @Param('unitId') unitId: string,
     @CurrentUser() user: any,
@@ -101,6 +102,7 @@ export class AttachmentController {
 
   @Get(':id')
   @UseGuards(RbacGuard)
+  @RequirePermissions('surveys.view_own')
   async getAttachment(
     @Param('id') id: string,
     @CurrentUser() user: any,
