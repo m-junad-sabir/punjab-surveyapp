@@ -39,7 +39,7 @@ exports.SurveyFormController = SurveyFormController;
 __decorate([
     (0, common_1.Get)('active'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('SURVEY_SUBMIT'),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.submit'),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Res)()),
     __metadata("design:type", Function),

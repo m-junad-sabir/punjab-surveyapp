@@ -1,18 +1,18 @@
 # Punjab Industrial Survey Dashboard
 
-Client-demonstration prototype built with Next.js, React, TypeScript, Leaflet,
-Chart.js and Tailwind CSS. All survey figures and records are **synthetic**.
-No database connection or credentials are required.
+Dashboard built with Next.js, React, TypeScript, Leaflet, Chart.js and Tailwind
+CSS. Survey figures and records remain **synthetic**; authentication and role
+permission administration use the shared NestJS API.
 
 ## Run locally
 
 ```powershell
 npm install
-npm run dev
 ```
 
-Open http://localhost:3000. For a production build, run `npm run build`, then
-`npm start`. Run `npm run typecheck` to validate TypeScript.
+Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_BASE_URL` to the
+NestJS API URL, then run `npm run dev`. Open http://localhost:3000. For a production build, run
+`npm run build`, then `npm start`. Run `npm run typecheck` to validate TypeScript.
 
 The app is a static export (`next.config.mjs` uses `output: "export"`), so
 `npm run build` writes deployable files to `out/`. Netlify settings live in
@@ -31,7 +31,8 @@ the Netlify UI values.
 
 Date filters apply to submissions and activity only; KPI coverage and trend
 fixtures represent the entire demonstration round, as explained in the UI.
-Administrative screens are explicitly read-only previews.
+Administrative screens are permission-gated; the Roles & Permissions page
+updates role grants and individual ALLOW/DENY exceptions through the API.
 
 ## Database alignment and limitations
 
@@ -44,10 +45,11 @@ Awaiting-survey counts are distinct from `PENDING_CONFIRMATION` review status.
 Deployment, assignment targets, survey schedule and completeness buckets are
 illustrative aggregates, not metrics derived from the supplied database.
 
-`lib/demo-data.ts` is the isolated fixture layer to replace with an authenticated
-server-side reporting service. Do not expose PostgreSQL credentials to the client.
-Authentication, permissions, editing, live GPS tracking and live administration
-are not implemented in this presentation prototype.
+`lib/demo-data.ts` remains the isolated fixture layer for dashboard metrics and
+survey records. Do not expose PostgreSQL credentials to the client. API access
+uses expiring Bearer tokens from the shared auth service; production
+`CORS_ORIGIN` must include the Dashboard origin. Live reporting, editing and GPS
+tracking are not implemented in this presentation prototype.
 
 ## Geography and attribution
 

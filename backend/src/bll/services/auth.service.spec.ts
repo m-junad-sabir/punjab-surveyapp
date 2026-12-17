@@ -92,7 +92,9 @@ describe('AuthService.changePassword', () => {
       const dataSource = {
         query: jest.fn(async (sql: string) => {
           if (sql.includes('user_district_assignments')) return districts;
-          if (sql.includes('FROM permissions')) return [{ code: 'SURVEY_SUBMIT' }];
+          if (sql.includes('UNION ALL')) {
+            return [{ code: 'SURVEY_SUBMIT', effect: 'ALLOW' }];
+          }
           return [];
         }),
       };
@@ -130,8 +132,8 @@ describe('AuthService.changePassword', () => {
       await expect(service.getCurrentUser('surveyor-1')).resolves.toMatchObject({
         user_id: 'surveyor-1',
         role_code: 'SURVEYOR',
-        permissions: ['SURVEY_SUBMIT'],
         districts,
+        permissions: ['SURVEY_SUBMIT', 'surveys.submit'],
       });
     });
   });

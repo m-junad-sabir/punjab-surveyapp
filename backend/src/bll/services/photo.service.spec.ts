@@ -97,7 +97,7 @@ describe('district-scoped photo access', () => {
   const supervisor = {
     user_id: 'supervisor-1',
     role_code: 'SUPERVISOR',
-    permissions: ['SURVEY_CONFIRM'],
+    permissions: ['surveys.view_team'],
   };
 
   it("limits attachment downloads to the supervisor's assigned districts", async () => {

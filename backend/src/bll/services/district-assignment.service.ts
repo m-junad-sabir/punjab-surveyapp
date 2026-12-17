@@ -8,6 +8,8 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { DistrictScopeUser, scopeByDistricts } from '../../common/utils/district-scope';
+import { writeUserAdminAudit } from '../../common/utils/user-admin-audit';
+import { notifyUsers } from '../../common/utils/notifications';
 
 export type AssignmentRole = 'SUPERVISOR' | 'SURVEYOR';
 
@@ -39,7 +41,7 @@ export class DistrictAssignmentService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async listAssignments(actor: AssignmentActor, includeInactive = false) {
-    this.assertCanManage(actor);
+    this.assertCanManage(actor, 'assignments.view');
     const scope = scopeByDistricts(actor, 'assignment.district_id');
     return this.dataSource.query(
       `SELECT assignment.id, assignment.user_id, user_account.username,
@@ -63,7 +65,7 @@ export class DistrictAssignmentService {
   }
 
   async createAssignment(actor: AssignmentActor, input: CreateDistrictAssignment) {
-    this.assertCanManage(actor, input.assignment_role);
+    this.assertCanManage(actor, 'assignments.create', input.assignment_role);
     try {
       return await this.dataSource.transaction(async (manager) => {
         await this.assertDistrictAccessible(actor, input.district_id, manager);
@@ -89,6 +91,20 @@ export class DistrictAssignmentService {
             actor.user_id,
           ],
         );
+        await writeUserAdminAudit(manager, {
+          actorUserId: actor.user_id,
+          targetUserId: input.user_id,
+          action: 'DISTRICT_ASSIGNMENT_CREATED',
+          entityType: 'user_district_assignment',
+          entityId: rows[0].id,
+          newData: rows[0],
+        });
+        await notifyUsers(manager, [input.user_id], {
+          type: 'ASSIGNMENT_CHANGED',
+          title: 'You were assigned to a district',
+          entity_type: 'user_district_assignment',
+          entity_id: String(rows[0].id),
+        });
         return rows[0];
       });
     } catch (error) {
@@ -105,7 +121,7 @@ export class DistrictAssignmentService {
     input: { supervisor_id?: string | null },
   ) {
     this.validateAssignmentId(assignmentId);
-    this.assertCanManage(actor, 'SURVEYOR');
+    this.assertCanManage(actor, 'assignments.update', 'SURVEYOR');
     if (!Object.prototype.hasOwnProperty.call(input, 'supervisor_id')) {
       throw new BadRequestException('Provide supervisor_id to update the district lead.');
     }
@@ -133,13 +149,28 @@ export class DistrictAssignmentService {
          RETURNING id, user_id, district_id, assignment_role, supervisor_id`,
         [assignment.user_id, assignment.district_id, supervisorId, actor.user_id],
       );
+      await writeUserAdminAudit(manager, {
+        actorUserId: actor.user_id,
+        targetUserId: assignment.user_id,
+        action: 'DISTRICT_ASSIGNMENT_LEAD_UPDATED',
+        entityType: 'user_district_assignment',
+        entityId: rows[0].id,
+        oldData: assignment,
+        newData: rows[0],
+      });
+      await notifyUsers(manager, [assignment.user_id], {
+        type: 'ASSIGNMENT_CHANGED',
+        title: 'Your district lead changed',
+        entity_type: 'user_district_assignment',
+        entity_id: String(rows[0].id),
+      });
       return rows[0];
     });
   }
 
   async deactivateAssignment(actor: AssignmentActor, assignmentId: string) {
     this.validateAssignmentId(assignmentId);
-    this.assertCanManage(actor);
+    this.assertCanManage(actor, 'assignments.delete');
     return this.dataSource.transaction(async (manager) => {
       const assignment = await this.findActiveAssignment(actor, assignmentId, manager);
       if (actor.role_code !== 'ADMIN' && assignment.assignment_role !== 'SURVEYOR') {
@@ -151,12 +182,27 @@ export class DistrictAssignmentService {
           WHERE id = $1 AND district_id = $2 AND is_active`,
         [assignmentId, assignment.district_id],
       );
+      await writeUserAdminAudit(manager, {
+        actorUserId: actor.user_id,
+        targetUserId: assignment.user_id,
+        action: 'DISTRICT_ASSIGNMENT_DEACTIVATED',
+        entityType: 'user_district_assignment',
+        entityId: assignmentId,
+        oldData: assignment,
+        newData: { ...assignment, is_active: false },
+      });
+      await notifyUsers(manager, [assignment.user_id], {
+        type: 'ASSIGNMENT_CHANGED',
+        title: 'A district assignment was removed',
+        entity_type: 'user_district_assignment',
+        entity_id: assignmentId,
+      });
       return { id: assignmentId, is_active: false };
     });
   }
 
   async getDistrictTeam(actor: AssignmentActor, districtId: number) {
-    this.assertCanManage(actor);
+    this.assertCanManage(actor, 'assignments.view');
     await this.assertDistrictAccessible(actor, districtId);
     const scope = scopeByDistricts(actor, 'assignment.district_id', 2);
     return this.dataSource.query(
@@ -176,7 +222,7 @@ export class DistrictAssignmentService {
   }
 
   async getDistrictProgress(actor: AssignmentActor, districtId: number) {
-    this.assertCanManage(actor);
+    this.assertCanManage(actor, 'assignments.view');
     await this.assertDistrictAccessible(actor, districtId);
     const scope = scopeByDistricts(actor, 'assignment.district_id', 2);
     return this.dataSource.query(
@@ -202,11 +248,15 @@ export class DistrictAssignmentService {
     );
   }
 
-  private assertCanManage(actor: AssignmentActor, assignmentRole?: AssignmentRole): void {
+  private assertCanManage(
+    actor: AssignmentActor,
+    requiredPermission: string,
+    assignmentRole?: AssignmentRole,
+  ): void {
     if (actor.role_code === 'ADMIN') return;
     if (
       actor.role_code === 'SUPERVISOR' &&
-      actor.permissions?.includes('SURVEY_CONFIRM') &&
+      actor.permissions?.includes(requiredPermission) &&
       (!assignmentRole || assignmentRole === 'SURVEYOR')
     ) {
       return;

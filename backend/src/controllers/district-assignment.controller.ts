@@ -20,6 +20,7 @@ import {
   DistrictAssignmentService,
 } from '../bll/services/district-assignment.service';
 import { CurrentUser } from '../common/decorators/user.decorator';
+import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { RbacGuard } from '../common/guards/rbac.guard';
 
 class CreateAssignmentDto implements CreateDistrictAssignment {
@@ -67,6 +68,7 @@ export class DistrictAssignmentController {
   constructor(private readonly assignmentService: DistrictAssignmentService) {}
 
   @Get('assignments')
+  @RequirePermissions('assignments.view')
   listAssignments(
     @CurrentUser() user: AssignmentActor,
     @Query('include_inactive') includeInactive?: string,
@@ -75,6 +77,7 @@ export class DistrictAssignmentController {
   }
 
   @Post('assignments')
+  @RequirePermissions('assignments.create')
   createAssignment(
     @CurrentUser() user: AssignmentActor,
     @Body() body: CreateAssignmentDto,
@@ -83,6 +86,7 @@ export class DistrictAssignmentController {
   }
 
   @Patch('assignments/:id')
+  @RequirePermissions('assignments.update')
   updateAssignment(
     @CurrentUser() user: AssignmentActor,
     @Param('id') id: string,
@@ -92,6 +96,7 @@ export class DistrictAssignmentController {
   }
 
   @Patch('assignments')
+  @RequirePermissions('assignments.update')
   updateAssignmentByBody(
     @CurrentUser() user: AssignmentActor,
     @Body() body: UpdateAssignmentWithIdDto,
@@ -100,6 +105,7 @@ export class DistrictAssignmentController {
   }
 
   @Delete('assignments/:id')
+  @RequirePermissions('assignments.delete')
   deactivateAssignment(
     @CurrentUser() user: AssignmentActor,
     @Param('id') id: string,
@@ -108,6 +114,7 @@ export class DistrictAssignmentController {
   }
 
   @Delete('assignments')
+  @RequirePermissions('assignments.delete')
   deactivateAssignmentByBody(
     @CurrentUser() user: AssignmentActor,
     @Body() body: AssignmentIdDto,
@@ -116,6 +123,7 @@ export class DistrictAssignmentController {
   }
 
   @Get('districts/:id/team')
+  @RequirePermissions('assignments.view')
   getDistrictTeam(
     @CurrentUser() user: AssignmentActor,
     @Param('id', ParseIntPipe) id: number,
@@ -124,6 +132,7 @@ export class DistrictAssignmentController {
   }
 
   @Get('districts/:id/progress')
+  @RequirePermissions('assignments.view')
   getDistrictProgress(
     @CurrentUser() user: AssignmentActor,
     @Param('id', ParseIntPipe) id: number,

@@ -46,6 +46,7 @@ export class IndustrialUnitController {
    * Units are paginated and scoped to the caller's district assignments.
    */
   @Get()
+  @RequirePermissions('surveys.view_own')
   async findAll(
     @CurrentUser() user: IndustrialUnitListUser,
     @Query('page') page?: string,
@@ -61,6 +62,7 @@ export class IndustrialUnitController {
    * Returns a single industrial unit by UUID.
    */
   @Get(':id')
+  @RequirePermissions('surveys.view_own')
   async findOne(@Param('id') id: string, @CurrentUser() user: IndustrialUnitListUser) {
     return this.unitService.findOne(id, user);
   }
@@ -71,7 +73,7 @@ export class IndustrialUnitController {
    * writes unit_approval_log, and optionally marks the response as synced.
    */
   @Post(':id/approve')
-  @RequirePermissions('SURVEY_CONFIRM')
+  @RequirePermissions('surveys.approve')
   async approve(
     @Param('id') id: string,
     @Body() body: ApproveRejectDto,
@@ -86,7 +88,7 @@ export class IndustrialUnitController {
    * the associated response as rejected.
    */
   @Post(':id/reject')
-  @RequirePermissions('SURVEY_CONFIRM')
+  @RequirePermissions('surveys.reject')
   @UsePipes(new ValidationPipe({
     whitelist: true,
     transform: true,

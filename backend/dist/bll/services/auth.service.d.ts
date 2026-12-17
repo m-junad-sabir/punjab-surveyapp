@@ -31,7 +31,7 @@ export declare class AuthService {
     private readonly logger;
     private firstSuccessfulLogin;
     constructor(userRepo: Repository<User>, dataSource: DataSource, jwtService: JwtService);
-    register(dto: RegisterDto): Promise<{
+    register(dto: RegisterDto, actorUserId: string): Promise<{
         message: string;
         id: string;
         username: string;
@@ -51,7 +51,7 @@ export declare class AuthService {
     getCurrentUser(userId: string): Promise<object>;
     private listAssignedDistricts;
     listUsers(): Promise<object[]>;
-    setActiveStatus(userId: string, isActive: boolean): Promise<{
+    setActiveStatus(userId: string, isActive: boolean, actorUserId: string): Promise<{
         message: string;
     }>;
 }

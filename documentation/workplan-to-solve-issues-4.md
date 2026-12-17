@@ -197,7 +197,7 @@ user_district_assignments
 - **Data scope:** permissions control *what* a user can do. District assignments (Phase 8) control *which records*. Both are always checked.
 - **Backend:** the same `RbacGuard` + `@RequirePermissions` protects every Dashboard API route. `/auth/me` returns the effective permissions.
 - **Dashboard UI:** a role × permission matrix page with checkboxes grouped by page. Use `<Can perm="…">` for buttons and widgets, route guards for pages, and build the sidebar from permissions. Bump `users.token_version` when a role changes so that sessions get the new permissions.
-- Write every change to `user_admin_audit` (the table exists).
+- Write every administrative change to `user_admin_audit`. Although this workplan assumed the table already existed, it was absent from the repository schema, so Phase 11 adds it to the fresh-install schema and migration.
 
 ### Phase 13 — Notifications (R14) · 0.5 day
 - Add table `notifications(id, user_id, type, title, body, entity_type, entity_id, created_at, read_at)` with an index on `(user_id, read_at, created_at DESC)`.
@@ -283,10 +283,10 @@ Render supports both SSE and WebSockets. On Render Free, handle interruptions by
 | `database/migration_18_review_cycle.sql` | Revision and rejection fields, reason CHECK, `unit_approval_log.revision` |
 | `database/migration_19_formal_ids.sql` | `districts.short_code` + load from CSV, `industrial_unit_code_seq`, `survey_response_code_seq`, `response_code`, CHECKs, backfill |
 | `database/migration_20_district_assignments.sql` | `user_district_assignments`, `survey_responses.district_id / assigned_supervisor_id` |
-| `database/migration_21_rbac_notifications.sql` | New permission codes, `user_permissions`, `notifications` |
+| `database/migration_21_rbac_permissions.sql` | Canonical permission codes, `user_permissions`, `user_admin_audit`, and auth token-version columns |
 | `database/migration_22_complaints.sql` | `complaints`, `complaint_attachments`, `complaint_comments`, `complaint_code` sequence |
 
-New or changed endpoints: `GET /surveys/mine`, `GET /surveys/returned`, `POST /industrial-units/:id/reject` (reason required), `POST /sync` (resubmission), `POST /auth/change-password`, `GET /auth/me` (+districts, effective permissions), `/admin/assignments*`, `/admin/districts/:id/{team,progress}`, `/admin/roles/:id/permissions`, `/notifications*`, `/notifications/stream`, `/complaints*`, `GET /health`.
+New or changed endpoints: `GET /surveys/mine`, `GET /surveys/returned`, `POST /industrial-units/:id/reject` (reason required), `POST /sync` (resubmission), `POST /auth/change-password`, `GET /auth/me` (+districts, effective permissions), `/admin/assignments*`, `/admin/districts/:id/{team,progress}`, `/admin/roles/permissions`, `/admin/roles/:id/permissions`, `/admin/users/:id/permissions`, `/notifications*`, `/notifications/stream`, `/complaints*`, `GET /health`.
 
 ---
 
