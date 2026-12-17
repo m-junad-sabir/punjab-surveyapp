@@ -12,7 +12,7 @@ describe('DistrictAssignmentService', () => {
   const supervisor: AssignmentActor = {
     user_id: 'supervisor-1',
     role_code: 'SUPERVISOR',
-    permissions: ['SURVEY_CONFIRM'],
+    permissions: ['assignments.view', 'assignments.create', 'assignments.update', 'assignments.delete'],
   };
 
   function setup(districtIsAccessible = true) {

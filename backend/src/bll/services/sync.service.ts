@@ -17,6 +17,9 @@ import { surveyAnswerFormatError } from './sync-validation';
 import { assignResponseCode, assignUnitCode } from './formal-ids';
 import { QUESTION_INPUTS } from './survey-questionnaire';
 import { scopeByDistricts } from '../../common/utils/district-scope';
+import { districtLeadIds, notifyUsers } from '../../common/utils/notifications';
+
+const SYNC_FAILURE_ALERT_THRESHOLD = 3;
 import {
   clearHiddenSurveyAnswers,
   createIndustrialUnit,
@@ -579,6 +582,15 @@ export class SyncService {
             );
           }
           await trx.save(SurveyResponse, surveyResp);
+          await notifyUsers(trx, [assignment.assigned_supervisor_id], {
+            type: isResubmission ? 'SURVEY_RESUBMITTED' : 'SURVEY_SUBMITTED',
+            title: isResubmission
+              ? `Survey ${responseCode} resubmitted (revision ${surveyResp.revision})`
+              : `New survey ${responseCode} awaiting review`,
+            body: isDuplicate ? 'Flagged as a possible duplicate.' : null,
+            entity_type: 'survey_response',
+            entity_id: resp.response_id,
+          });
 
           await saveNormalizedSurveyAnswers(
             trx,
@@ -660,6 +672,20 @@ export class SyncService {
         WHERE id = $6`,
       [responses.length, successCount, duplicates, failed, finalStatus, syncLogId],
     );
+
+    if (failed >= SYNC_FAILURE_ALERT_THRESHOLD) {
+      try {
+        await notifyUsers(this.dataSource, await districtLeadIds(this.dataSource, null), {
+          type: 'SYNC_FAILURES',
+          title: `${failed} survey uploads failed in one sync`,
+          body: `Sync ${syncLogId} from device ${device_id ?? 'unknown'}.`,
+          entity_type: 'sync_log',
+          entity_id: String(syncLogId),
+        });
+      } catch {
+        // Alerts must never fail the sync response.
+      }
+    }
 
     return { sync_id: syncLogId, status: finalStatus.toLowerCase(), results };
   }

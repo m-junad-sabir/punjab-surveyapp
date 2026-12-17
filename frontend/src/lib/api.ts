@@ -1,5 +1,7 @@
 import type {
+  AppNotification,
   ApprovedSurveyPage,
+  ComplaintSummary,
   IndustrialUnit,
   IndustrialUnitPage,
   ReturnedResponsePayload,
@@ -185,6 +187,40 @@ export const api = {
     mineApproved: (page: number) =>
       request<ApprovedSurveyPage>('GET', `/surveys/mine?status=CONFIRMED&page=${page}`),
     returned: () => request<ReturnedSurveyItem[]>('GET', '/surveys/returned'),
+  },
+
+  // ── Notifications (Phase 13) ─────────────────────────────────
+  notifications: {
+    list: (unreadOnly = false) =>
+      request<{ items: AppNotification[]; unread_count: number }>(
+        'GET', `/notifications${unreadOnly ? '?unread=true' : ''}`,
+      ),
+    markRead: (id: string) => request<{ unread_count: number }>('POST', `/notifications/${id}/read`),
+    markAllRead: () => request<{ unread_count: number }>('POST', '/notifications/read-all'),
+  },
+
+  // ── Complaints (Phase 10) ────────────────────────────────────
+  complaints: {
+    districts: () => request<Array<{ id: number; name: string }>>('GET', '/complaints/districts'),
+    mine: () => request<ComplaintSummary[]>('GET', '/complaints/mine'),
+    upload: async (formData: FormData) => {
+      const headers: Record<string, string> = {};
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(`${BASE}/complaints`, { method: 'POST', headers, body: formData });
+      if (!response.ok) {
+        if (response.status === 401) window.dispatchEvent(new Event('survey:unauthorized'));
+        let message = `Complaint upload failed (HTTP ${response.status}).`;
+        try {
+          const error = await response.json();
+          message = error.message || message;
+        } catch { /* response has no JSON body */ }
+        const failure = new Error(message) as Error & { status?: number };
+        failure.status = response.status;
+        throw failure;
+      }
+      return response.json() as Promise<ComplaintSummary>;
+    },
   },
 
   // ── Industrial Units ─────────────────────────────────────────

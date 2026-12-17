@@ -18,6 +18,7 @@ const SyncPage = lazy(() => import('./pages/SyncPage'));
 const SupervisorPage = lazy(() => import('./pages/SupervisorPage'));
 const UnitDetailPage = lazy(() => import('./pages/UnitDetailPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
+const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'));
 
 function SignOut() {
   const { logout } = useAuth();
@@ -50,6 +51,7 @@ const router = createBrowserRouter([
       { path: 'supervisor', element: <SupervisorPage /> },
       { path: 'supervisor/units/:id', element: <UnitDetailPage /> },
       { path: 'help', element: <HelpPage /> },
+      { path: 'complaints', element: <ComplaintsPage /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

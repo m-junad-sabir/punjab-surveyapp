@@ -25,6 +25,68 @@ INSERT INTO permissions (code,description) VALUES
   ('AUDIT_VIEW','View audit and backup logs');
 INSERT INTO role_permissions (role_id,permission_id)
 SELECT r.id,p.id FROM (VALUES ('ADMIN','USER_CREATE'),('ADMIN','USER_REMOVE'),('ADMIN','USER_ASSIGN_DESIGNATION'),('ADMIN','ROLE_MANAGE'),('ADMIN','ROLE_PERMISSION_ASSIGN'),('ADMIN','REFERENCE_MANAGE'),('ADMIN','SURVEY_CREATE'),('ADMIN','SURVEY_EDIT_OWN'),('ADMIN','SURVEY_SUBMIT'),('ADMIN','SURVEY_VIEW_TEAM'),('ADMIN','SURVEY_EDIT_TEAM'),('ADMIN','SURVEY_CONFIRM'),('ADMIN','SURVEY_VIEW_ALL'),('ADMIN','SURVEY_EDIT_ALL'),('ADMIN','SYNC_DATA'),('ADMIN','DASHBOARD_VIEW'),('ADMIN','AUDIT_VIEW'),('SUPERVISOR','SURVEY_CREATE'),('SUPERVISOR','SURVEY_EDIT_OWN'),('SUPERVISOR','SURVEY_SUBMIT'),('SUPERVISOR','SURVEY_VIEW_TEAM'),('SUPERVISOR','SURVEY_EDIT_TEAM'),('SUPERVISOR','SURVEY_CONFIRM'),('SUPERVISOR','SYNC_DATA'),('SUPERVISOR','DASHBOARD_VIEW'),('SURVEYOR','SURVEY_CREATE'),('SURVEYOR','SURVEY_EDIT_OWN'),('SURVEYOR','SURVEY_SUBMIT'),('SURVEYOR','SYNC_DATA')) v(rc,pc) JOIN roles r ON r.code=v.rc JOIN permissions p ON p.code=v.pc;
+INSERT INTO permissions (code,description) VALUES
+  ('page.dashboard.view','Open the dashboard overview.'),
+  ('page.surveys.view','Open survey monitoring pages.'),
+  ('page.industrial_units.view','Open industrial unit and GIS pages.'),
+  ('page.assignments.view','Open district assignment pages.'),
+  ('page.users.view','Open user management pages.'),
+  ('page.roles.view','Open role and permission settings.'),
+  ('page.reports.view','Open reporting and export pages.'),
+  ('page.audit.view','Open audit history pages.'),
+  ('page.help.view','Open help and support pages.'),
+  ('page.settings.view','Open dashboard settings.'),
+  ('widget.kpi_coverage.view','View survey coverage KPIs.'),
+  ('widget.kpi_pending_reviews.view','View pending review KPIs.'),
+  ('widget.kpi_surveyors.view','View surveyor deployment KPIs.'),
+  ('users.view','List user accounts.'),
+  ('users.create','Create user accounts.'),
+  ('users.update','Update user account details.'),
+  ('users.deactivate','Activate or deactivate user accounts.'),
+  ('assignments.view','View district assignments and team progress.'),
+  ('assignments.create','Create district assignments.'),
+  ('assignments.update','Update district assignment leads.'),
+  ('assignments.delete','Deactivate district assignments.'),
+  ('surveys.view_own','View surveys submitted by the current user.'),
+  ('surveys.view_team','View surveys in assigned districts.'),
+  ('surveys.view_all','View surveys across all districts.'),
+  ('surveys.create','Create a survey.'),
+  ('surveys.edit_own','Edit the current user''s surveys.'),
+  ('surveys.edit_team','Edit surveys in assigned districts.'),
+  ('surveys.edit_all','Edit surveys across all districts.'),
+  ('surveys.submit','Submit surveys for review.'),
+  ('surveys.approve','Approve surveys.'),
+  ('surveys.reject','Return or reject surveys.'),
+  ('sync.run','Synchronize survey data.'),
+  ('roles.view','View roles and permission assignments.'),
+  ('roles.manage','Create or edit roles.'),
+  ('permissions.manage','Manage role permissions and user exceptions.'),
+  ('reference.manage','Manage survey reference data.'),
+  ('reports.view','View survey reports.'),
+  ('export.excel','Export survey data.'),
+  ('audit.view','View audit and backup logs.')
+ON CONFLICT (code) DO UPDATE SET description=EXCLUDED.description;
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='ADMIN' AND p.code LIKE '%.%'
+ON CONFLICT (role_id,permission_id) DO NOTHING;
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM (VALUES
+  ('SUPERVISOR','page.dashboard.view'),('SUPERVISOR','page.surveys.view'),
+  ('SUPERVISOR','page.industrial_units.view'),('SUPERVISOR','page.assignments.view'),
+  ('SUPERVISOR','page.reports.view'),('SUPERVISOR','page.help.view'),
+  ('SUPERVISOR','widget.kpi_coverage.view'),('SUPERVISOR','widget.kpi_pending_reviews.view'),
+  ('SUPERVISOR','widget.kpi_surveyors.view'),('SUPERVISOR','assignments.view'),
+  ('SUPERVISOR','assignments.create'),('SUPERVISOR','assignments.update'),
+  ('SUPERVISOR','assignments.delete'),('SUPERVISOR','surveys.view_own'),
+  ('SUPERVISOR','surveys.view_team'),('SUPERVISOR','surveys.create'),
+  ('SUPERVISOR','surveys.edit_own'),('SUPERVISOR','surveys.submit'),
+  ('SUPERVISOR','surveys.approve'),('SUPERVISOR','surveys.reject'),
+  ('SUPERVISOR','sync.run'),('SUPERVISOR','reports.view'),('SUPERVISOR','export.excel'),
+  ('SURVEYOR','surveys.view_own'),('SURVEYOR','surveys.create'),
+  ('SURVEYOR','surveys.edit_own'),('SURVEYOR','surveys.submit'),('SURVEYOR','sync.run')
+) v(rc,pc) JOIN roles r ON r.code=v.rc JOIN permissions p ON p.code=v.pc
+ON CONFLICT (role_id,permission_id) DO NOTHING;
 INSERT INTO measurement_units (code,name,unit_kind) VALUES
   ('SQM','Square metre','AREA'),
   ('HECTARE','Hectare','AREA'),

@@ -19,6 +19,7 @@ const jwt_1 = require("@nestjs/jwt");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const permissions_decorator_1 = require("../decorators/permissions.decorator");
+const permissions_1 = require("../utils/permissions");
 let RbacGuard = class RbacGuard {
     constructor(jwtService, reflector, dataSource) {
         this.jwtService = jwtService;
@@ -28,10 +29,18 @@ let RbacGuard = class RbacGuard {
     async canActivate(context) {
         const request = context.switchToHttp().getRequest();
         const authHeader = request.headers['authorization'];
-        if (!authHeader?.startsWith('Bearer ')) {
+        const queryToken = request.query?.access_token;
+        const isStream = typeof request.path === 'string' && request.path.endsWith('/stream');
+        let token;
+        if (authHeader?.startsWith('Bearer ')) {
+            token = authHeader.slice(7);
+        }
+        else if (isStream && typeof queryToken === 'string' && queryToken) {
+            token = queryToken;
+        }
+        else {
             throw new common_1.UnauthorizedException('Missing or malformed Authorization header');
         }
-        const token = authHeader.slice(7);
         let payload;
         try {
             payload = this.jwtService.verify(token);
@@ -44,13 +53,15 @@ let RbacGuard = class RbacGuard {
         if (!current || !current.is_active || current.token_version !== payload.tv) {
             throw new common_1.UnauthorizedException('Session is no longer valid. Please sign in again.');
         }
+        const userPermissions = await (0, permissions_1.loadEffectivePermissions)(this.dataSource, payload.sub);
+        payload.permissions = userPermissions;
         request.user = payload;
         const required = this.reflector.getAllAndOverride(permissions_decorator_1.PERMISSIONS_KEY, [context.getHandler(), context.getClass()]) ?? [];
         if (required.length === 0) {
             return true;
         }
-        const userPermissions = payload.permissions ?? [];
-        const hasAll = required.every((p) => userPermissions.includes(p));
+        const effectivePermissions = new Set(userPermissions);
+        const hasAll = required.every((permission) => (0, permissions_1.canonicalPermissionCodes)(permission).every((code) => effectivePermissions.has(code)));
         if (!hasAll) {
             throw new common_1.ForbiddenException(`Insufficient permissions. Required: ${required.join(', ')}`);
         }

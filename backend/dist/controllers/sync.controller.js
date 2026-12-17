@@ -52,7 +52,7 @@ exports.SyncController = SyncController;
 __decorate([
     (0, common_1.Post)('photos'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('SURVEY_SUBMIT'),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.submit'),
     (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', { limits: { fileSize: 3 * 1024 * 1024 } })),
     (0, common_1.UsePipes)(new common_1.ValidationPipe({
         whitelist: true,
@@ -69,7 +69,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)(),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('SURVEY_SUBMIT'),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.submit'),
     (0, common_1.UsePipes)(new common_1.ValidationPipe({
         whitelist: true,
         transform: true,
@@ -84,7 +84,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)(':id'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
-    (0, permissions_decorator_1.RequirePermissions)('SURVEY_SUBMIT'),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.view_own'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
@@ -115,6 +115,7 @@ exports.AttachmentController = AttachmentController;
 __decorate([
     (0, common_1.Get)('unit/:unitId'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.view_own'),
     __param(0, (0, common_1.Param)('unitId')),
     __param(1, (0, user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
@@ -124,6 +125,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)(':id'),
     (0, common_1.UseGuards)(rbac_guard_1.RbacGuard),
+    (0, permissions_decorator_1.RequirePermissions)('surveys.view_own'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, user_decorator_1.CurrentUser)()),
     __param(2, (0, common_1.Res)()),

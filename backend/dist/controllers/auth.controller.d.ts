@@ -24,7 +24,9 @@ export declare class AuthController {
     }, body: ChangePasswordDto): Promise<{
         message: string;
     }>;
-    register(body: RegisterBody): Promise<{
+    register(user: {
+        user_id: string;
+    }, body: RegisterBody): Promise<{
         message: string;
         id: string;
         username: string;
@@ -37,6 +39,8 @@ export declare class AuthController {
     listUsers(): Promise<object[]>;
     setUserStatus(userId: string, body: {
         is_active: boolean;
+    }, user: {
+        user_id: string;
     }): Promise<{
         message: string;
     }>;
