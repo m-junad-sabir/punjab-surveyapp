@@ -14,6 +14,28 @@ export interface User {
   must_change_password?: boolean;
 }
 
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface ComplaintSummary {
+  id: string;
+  complaint_code: string;
+  district_name: string;
+  category: string;
+  message: string;
+  status: string;
+  created_at: string;
+  attachment_count: number;
+}
+
 export interface AuthState {
   user:            User | null;
   token:           string | null;

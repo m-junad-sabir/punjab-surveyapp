@@ -33,6 +33,8 @@ const photo_storage_service_1 = require("./bll/services/photo-storage.service");
 const survey_response_service_1 = require("./bll/services/survey-response.service");
 const district_assignment_service_1 = require("./bll/services/district-assignment.service");
 const permission_admin_service_1 = require("./bll/services/permission-admin.service");
+const notification_service_1 = require("./bll/services/notification.service");
+const complaint_service_1 = require("./bll/services/complaint.service");
 const auth_controller_1 = require("./controllers/auth.controller");
 const survey_form_controller_1 = require("./controllers/survey-form.controller");
 const sync_controller_1 = require("./controllers/sync.controller");
@@ -40,6 +42,8 @@ const industrial_unit_controller_1 = require("./controllers/industrial-unit.cont
 const survey_response_controller_1 = require("./controllers/survey-response.controller");
 const district_assignment_controller_1 = require("./controllers/district-assignment.controller");
 const permission_admin_controller_1 = require("./controllers/permission-admin.controller");
+const notification_controller_1 = require("./controllers/notification.controller");
+const complaint_controller_1 = require("./controllers/complaint.controller");
 const databaseLogger = new common_2.Logger('Database');
 let AppModule = class AppModule {
 };
@@ -93,6 +97,8 @@ exports.AppModule = AppModule = __decorate([
             survey_response_controller_1.SurveyResponseController,
             district_assignment_controller_1.DistrictAssignmentController,
             permission_admin_controller_1.PermissionAdminController,
+            notification_controller_1.NotificationController,
+            complaint_controller_1.ComplaintController,
         ],
         providers: [
             auth_service_1.AuthService,
@@ -104,6 +110,8 @@ exports.AppModule = AppModule = __decorate([
             survey_response_service_1.SurveyResponseService,
             district_assignment_service_1.DistrictAssignmentService,
             permission_admin_service_1.PermissionAdminService,
+            notification_service_1.NotificationService,
+            complaint_service_1.ComplaintService,
         ],
     })
 ], AppModule);

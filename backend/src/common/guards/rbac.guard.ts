@@ -26,11 +26,16 @@ export class RbacGuard implements CanActivate {
 
     // ── Extract Bearer token ────────────────────────────────────────────────
     const authHeader: string | undefined = request.headers['authorization'];
-    if (!authHeader?.startsWith('Bearer ')) {
+    const queryToken: unknown = request.query?.access_token;
+    const isStream = typeof request.path === 'string' && request.path.endsWith('/stream');
+    let token: string;
+    if (authHeader?.startsWith('Bearer ')) {
+      token = authHeader.slice(7);
+    } else if (isStream && typeof queryToken === 'string' && queryToken) {
+      token = queryToken;
+    } else {
       throw new UnauthorizedException('Missing or malformed Authorization header');
     }
-
-    const token = authHeader.slice(7);
 
     // ── Verify & decode ─────────────────────────────────────────────────────
     let payload: any;

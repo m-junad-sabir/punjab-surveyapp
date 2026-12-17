@@ -2,6 +2,21 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-17 — Workplan 4 Phases 13 and 10: notifications and complaints
+
+### Added
+
+- Migration 22 adds `notifications`, `complaints` (`PIC_00001` codes, GPS point, status workflow), `complaint_attachments`, `complaint_comments`, and the `page.complaints.view`, `complaints.create`, `complaints.view`, `complaints.manage` permissions.
+- Notifications API: `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all`, and an SSE stream at `GET /notifications/stream` (DB-polled; the `access_token` query parameter is accepted only on stream paths). Notifications are created on survey submit/resubmit (district supervisor), approve/reject (surveyor), repeated sync failures (admins), district assignment changes, and complaint create/update/comment.
+- Complaints API: multipart `POST /complaints` (idempotent client UUID, photos/voice/video with size limits), list/detail/status/comments endpoints scoped by district, and authenticated attachment download.
+- Mobile: Complaints page with district, GPS, category, message, photos, voice (2 min) and video (30 s) recording; complaints are saved to IndexedDB first and uploaded when online. Added a notification badge on the menu, a returned-surveys badge on the Surveys tab, and an unread notification banner.
+- Dashboard: live notification bell (SSE) with mark-read and complaint deep links, and a Complaint Center with a live list (refreshes on complaint notifications, with 20-second polling as a fallback), status-coloured map pins, filters, media playback, comments, and status changes.
+
+### Validation
+
+- Backend type-check passed; all 23 Jest suites passed, plus a new guard test for stream-only query tokens. Frontend and dashboard type-checks passed; frontend build passed; 76 of 77 frontend tests passed (existing login-branding failure).
+- Migration 22 has not been applied to a live database yet.
+
 ## 2026-12-16 — Workplan 4 Phase 8: district-based user hierarchy
 
 ### Added

@@ -323,9 +323,14 @@ body {
 }
 
 .app-bar-menu {
+  position: relative;
   margin-left: -10px;
   margin-right: 4px;
   font-size: 21px;
+}
+.app-bar-menu .nav-badge {
+  top: 2px;
+  right: 0;
 }
 .profile-avatar {
   width: 32px;

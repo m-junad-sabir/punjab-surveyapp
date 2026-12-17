@@ -3,6 +3,7 @@ import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
 import { IndustrialUnit } from '../../dal/entities/industrial-unit.entity';
 import { DistrictScopeUser, scopeByDistricts } from '../../common/utils/district-scope';
+import { notifyUsers } from '../../common/utils/notifications';
 
 export interface ApproveRejectDto {
   response_id?: string;
@@ -202,8 +203,8 @@ export class IndustrialUnitService {
         throw new BadRequestException('Only pending industrial units can be approved.');
       }
 
-      const responses: Array<{ id: string; revision: number }> = await manager.query(
-        `SELECT response.id, response.revision
+      const responses: Array<{ id: string; revision: number; surveyor_id: string | null; response_code: string | null }> = await manager.query(
+        `SELECT response.id, response.revision, response.surveyor_id, response.response_code
            FROM survey_responses response
            JOIN industrial_units unit ON unit.id = response.unit_id
           WHERE response.unit_id = $1
@@ -242,6 +243,13 @@ export class IndustrialUnitService {
            VALUES ($1, 'CONFIRMED', $2, $3, $4, $5, NOW())`,
           [unitId, supervisorId, response.id, dto.remarks ?? null, response.revision],
         );
+        await notifyUsers(manager, [response.surveyor_id], {
+          type: 'SURVEY_APPROVED',
+          title: response.response_code ? `Survey ${response.response_code} approved` : 'Survey approved',
+          body: `"${unit.name}" was approved.`,
+          entity_type: 'survey_response',
+          entity_id: response.id,
+        });
       }
       if (!responses.length) {
         await manager.query(
@@ -286,8 +294,8 @@ export class IndustrialUnitService {
         throw new BadRequestException('Only pending industrial units can be returned.');
       }
 
-      const responses: Array<{ id: string; revision: number }> = await manager.query(
-        `SELECT response.id, response.revision
+      const responses: Array<{ id: string; revision: number; surveyor_id: string | null; response_code: string | null }> = await manager.query(
+        `SELECT response.id, response.revision, response.surveyor_id, response.response_code
            FROM survey_responses response
            JOIN industrial_units unit ON unit.id = response.unit_id
           WHERE response.unit_id = $1
@@ -326,6 +334,13 @@ export class IndustrialUnitService {
            VALUES ($1, 'REJECTED', $2, $3, $4, $5, $6, NOW())`,
           [unitId, supervisorId, response.id, reason, response.revision, dto.section_code ?? null],
         );
+        await notifyUsers(manager, [response.surveyor_id], {
+          type: 'SURVEY_REJECTED',
+          title: response.response_code ? `Survey ${response.response_code} returned` : 'Survey returned',
+          body: `"${unit.name}": ${reason}`,
+          entity_type: 'survey_response',
+          entity_id: response.id,
+        });
       }
       if (!responses.length) {
         await manager.query(

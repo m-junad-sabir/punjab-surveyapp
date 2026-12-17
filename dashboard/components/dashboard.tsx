@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
-  Activity, ArrowDownToLine, ArrowRight, Bell, Building2, CalendarDays, ChartNoAxesCombined,
+  Activity, ArrowDownToLine, ArrowRight, Building2, CalendarDays, ChartNoAxesCombined,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, ClipboardCheck,
   ClipboardList, Clock3, Factory, FileChartColumn, FileCheck2, Flag, Globe2, LayoutDashboard,
   ListFilter, Map, MapPin, Maximize2, Menu, Search, Settings, ShieldCheck, SlidersHorizontal,
@@ -15,12 +15,13 @@ import { divisions, records, summarize, completion, formatNumber as fmt, progres
 import { MonthlyChart, DonutChart } from "./charts";
 import { useDashboardAuth } from "@/context/auth-context";
 import { Can, PermissionGuard } from "./permission-guard";
+import { ComplaintCenter, NotificationBell } from "./live-panels";
 
 const SurveyMap = dynamic(() => import("./survey-map"), { ssr: false, loading: () => <div className="map-loading"><Globe2 size={30} /><span>Loading Punjab survey map...</span></div> });
 const navigation: { group: string; links: [string, LucideIcon][] }[] = [
   { group: "OVERVIEW", links: [["Dashboard", LayoutDashboard]] },
   { group: "FIELD OPERATIONS", links: [["Division Progress", ChartNoAxesCombined], ["District Progress", Building2], ["Enumerator Tracking", Users], ["Survey Records", ClipboardList], ["Field Quality Control", ShieldCheck]] },
-  { group: "DATA & GEOGRAPHY", links: [["Industrial Units", Factory], ["GIS Mapping", Map], ["Data Validation", FileCheck2], ["Reports & Exports", FileChartColumn]] },
+  { group: "DATA & GEOGRAPHY", links: [["Industrial Units", Factory], ["GIS Mapping", Map], ["Data Validation", FileCheck2], ["Reports & Exports", FileChartColumn], ["Complaints", Flag]] },
   { group: "ADMINISTRATION", links: [["User Management", Users], ["Role Permissions", ShieldCheck], ["Settings", Settings], ["Help & Support", CircleHelp]] },
 ];
 const NAV_PERMISSIONS: Record<string, string> = {
@@ -34,6 +35,7 @@ const NAV_PERMISSIONS: Record<string, string> = {
   "GIS Mapping": "page.industrial_units.view",
   "Data Validation": "page.surveys.view",
   "Reports & Exports": "page.reports.view",
+  Complaints: "page.complaints.view",
   "User Management": "page.users.view",
   "Settings": "page.settings.view",
   "Help & Support": "page.help.view",
@@ -82,15 +84,15 @@ function DashboardContent() {
   const [monthlyMode, setMonthlyMode] = useState("monthly");
   const [layer, setLayer] = useState("completion");
   const [detail, setDetail] = useState<SurveyRecord | null>(null);
-  const [notice, setNotice] = useState(false);
   const [expandedMap, setExpandedMap] = useState(false);
+  const [complaintId, setComplaintId] = useState<string | null>(null);
+  const clearComplaintId = useCallback(() => setComplaintId(null), []);
   const [page, setPage] = useState(0);
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setDetail(null);
         setExpandedMap(false);
-        setNotice(false);
         setSidebar(false);
       }
     };
@@ -162,7 +164,7 @@ function DashboardContent() {
       <div className="sidebar-bottom"><div className="survey-round"><span><i className="live-dot" />SURVEY ROUND 2026</span><b>Building Punjab&apos;s industrial future.</b><div className="sidebar-round-progress"><span /></div><small>Demonstration workspace</small></div><div className="partner"><span className="nespak-mark">N</span><span>NESPAK<small>Engineering a better tomorrow</small></span><ShieldCheck size={17} /></div></div>
     </aside>
     <div className="main-shell">
-      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><div className="breadcrumb">Punjab Industrial Survey <ChevronRight size={12} /><span>{nav}</span></div></div><div className="topbar-right"><span className="prototype-badge"><i />DEMO PROTOTYPE</span><div className="notification-wrap"><button className="notification-btn" aria-label="Notifications" onClick={() => setNotice(!notice)}><Bell size={19} /><i /></button>{notice && <div className="notification-popover"><b>Field activity preview</b><p>{filtered.length} demo submissions are available for the selected filters.</p><small>This is a prototype. No live alerts are connected.</small></div>}</div><div className="header-divider" /><div className="user-avatar">{user?.full_name?.slice(0, 2).toUpperCase() ?? "?"}</div><div className="user-info"><b>{user?.full_name}</b><span>{user?.role_name}</span></div><button className="dashboard-sign-out" onClick={logout}>Sign out</button></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><div className="breadcrumb">Punjab Industrial Survey <ChevronRight size={12} /><span>{nav}</span></div></div><div className="topbar-right"><span className="prototype-badge"><i />DEMO PROTOTYPE</span><NotificationBell onOpenComplaint={id => { setComplaintId(id); if (hasPermission("page.complaints.view")) navigate("Complaints"); }} /><div className="header-divider" /><div className="user-avatar">{user?.full_name?.slice(0, 2).toUpperCase() ?? "?"}</div><div className="user-info"><b>{user?.full_name}</b><span>{user?.role_name}</span></div><button className="dashboard-sign-out" onClick={logout}>Sign out</button></div></header>
       <main>
         <div className="page-heading"><div><div className="eyebrow"><span />FIELD MONITORING DASHBOARD</div><h1>{nav === "Dashboard" ? "Industrial Survey - Punjab" : nav}</h1><p>One province. Every industry. <span>A clearer picture of progress.</span></p></div><Can perm="export.excel"><button className="btn btn-white" onClick={() => exportCsv(filtered)}><ArrowDownToLine size={15} />Export report</button></Can></div>
         <div className="filter-bar"><div className="filter-left"><span className="filter-label"><SlidersHorizontal size={15} />Filter by</span><label className="filter-select"><MapPin size={14} /><select aria-label="Division" value={selected} onChange={e => changeDivision(e.target.value)}><option>All divisions</option>{divisions.map(d => <option key={d.name}>{d.name}</option>)}</select></label><label className="filter-select date-select"><CalendarDays size={14} /><select aria-label="Reporting period" value={period} onChange={e => { setPeriod(e.target.value); setPage(0); }}><option value="full">01 Jun - 03 Nov 2026</option><option value="2026-11">November 2026</option><option value="today">03 Nov 2026 only</option></select></label>{(selected !== "All divisions" || period !== "full") && <button className="text-btn" onClick={() => { changeDivision("All divisions"); setPeriod("full"); }}>Reset <X size={12} /></button>}</div><span className="snapshot-label"><i className="live-dot" />Demo snapshot · 03 Nov 2026</span></div>
@@ -176,7 +178,7 @@ function DashboardContent() {
           <Can perm="widget.kpi_coverage.view"><Kpi title="Days elapsed" value="156 / 334" detail="01 Jun 2026 - 30 Apr 2027" percent={46.7} color="#2a669c" icon={CalendarDays} foot="46.7%" /></Can>
         </div>
         {demoNotice ? <Panel title={nav} icon={CircleHelp} className="information-panel"><span className="info-hero"><ShieldCheck size={35} /></span><h2>{nav === "Help & Support" ? "Your survey command center" : `${nav} preview`}</h2><p>{nav === "Help & Support" ? "Explore the dashboard, click a division on the map, filter survey records, open a submission, and export a CSV for your client demonstration." : "This presentation prototype is read-only. User-account administration and persistent settings remain unconnected; role permissions are managed on the Roles & Permissions page."}</p><button className="btn btn-primary" onClick={() => navigate("Dashboard")}>Back to dashboard <ArrowRight size={15} /></button></Panel> :
-        allRecordView ? surveysPanel :
+        nav === "Complaints" ? <ComplaintCenter openId={complaintId} onClose={clearComplaintId} /> :
         mapView ? mapPanel :
         nav === "Enumerator Tracking" ? <Panel title="Enumerator deployment by division" icon={Users}><div className="table-scroll"><table className="deployment-table"><thead><tr><th>DIVISION</th><th>ASSIGNED</th><th>ACTIVE</th><th>NOT ACTIVE</th><th>DEPLOYMENT</th></tr></thead><tbody>{chosen.map(d => <tr key={d.name}><td>{d.name}</td><td>{d.enumerators}</td><td>{d.active}</td><td>{d.enumerators - d.active}</td><td><span className="status status-confirmed">{Math.round(d.active / d.enumerators * 100)}%</span></td></tr>)}</tbody></table></div></Panel> :
         nav === "Reports & Exports" ? <Panel title="Survey reporting center" icon={FileChartColumn} className="reports-panel"><div className="report-card"><FileChartColumn size={35} /><h3>Survey submission register</h3><p>Download {filtered.length} demonstration records for {selected.toLowerCase()}. Includes geography, unit details, surveyor and review status.</p><Can perm="export.excel"><button className="btn btn-primary" onClick={() => exportCsv(filtered)}><ArrowDownToLine size={16} />Download CSV</button></Can><small>Sample data only · CSV format · Current filters applied</small></div></Panel> :

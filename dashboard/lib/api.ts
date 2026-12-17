@@ -90,7 +90,65 @@ async function request<T>(
   return payload as T;
 }
 
+export interface DashboardNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export type ComplaintStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+
+export interface ComplaintRow {
+  id: string;
+  complaint_code: string;
+  category: string;
+  message: string;
+  status: ComplaintStatus;
+  reporter_name: string | null;
+  district_name: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracy_m: number | null;
+  created_at: string;
+  attachment_count: number;
+}
+
+export interface ComplaintDetail extends ComplaintRow {
+  attachments: Array<{ id: string; kind: 'PHOTO' | 'AUDIO' | 'VIDEO'; mime: string; duration_s: number | null }>;
+  comments: Array<{ id: string; body: string; created_at: string; author_name: string | null }>;
+}
+
+export const notificationStreamUrl = (token: string) =>
+  `${API_BASE}/notifications/stream?access_token=${encodeURIComponent(token)}`;
+
+export async function fetchAttachmentUrl(token: string, id: string): Promise<string> {
+  const response = await fetch(`${API_BASE}/complaints/attachments/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new DashboardApiError('Unable to load attachment.', response.status);
+  return URL.createObjectURL(await response.blob());
+}
+
 export const dashboardApi = {
+  notifications: (token: string) =>
+    request<{ items: DashboardNotification[]; unread_count: number }>('/notifications', token),
+  markNotificationRead: (token: string, id: string) =>
+    request<unknown>(`/notifications/${encodeURIComponent(id)}/read`, token, 'POST', {}),
+  markAllNotificationsRead: (token: string) =>
+    request<unknown>('/notifications/read-all', token, 'POST', {}),
+  complaints: (token: string, status = '') =>
+    request<ComplaintRow[]>(`/complaints${status ? `?status=${encodeURIComponent(status)}` : ''}`, token),
+  complaint: (token: string, id: string) =>
+    request<ComplaintDetail>(`/complaints/${encodeURIComponent(id)}`, token),
+  updateComplaint: (token: string, id: string, status: ComplaintStatus) =>
+    request<unknown>(`/complaints/${encodeURIComponent(id)}`, token, 'PATCH', { status }),
+  commentComplaint: (token: string, id: string, body: string) =>
+    request<unknown>(`/complaints/${encodeURIComponent(id)}/comments`, token, 'POST', { body }),
   login: (username: string, password: string) =>
     request<{ access_token: string; user: DashboardUser }>(
       '/auth/login',

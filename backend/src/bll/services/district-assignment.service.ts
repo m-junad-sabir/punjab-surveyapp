@@ -9,6 +9,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { DistrictScopeUser, scopeByDistricts } from '../../common/utils/district-scope';
 import { writeUserAdminAudit } from '../../common/utils/user-admin-audit';
+import { notifyUsers } from '../../common/utils/notifications';
 
 export type AssignmentRole = 'SUPERVISOR' | 'SURVEYOR';
 
@@ -98,6 +99,12 @@ export class DistrictAssignmentService {
           entityId: rows[0].id,
           newData: rows[0],
         });
+        await notifyUsers(manager, [input.user_id], {
+          type: 'ASSIGNMENT_CHANGED',
+          title: 'You were assigned to a district',
+          entity_type: 'user_district_assignment',
+          entity_id: String(rows[0].id),
+        });
         return rows[0];
       });
     } catch (error) {
@@ -151,6 +158,12 @@ export class DistrictAssignmentService {
         oldData: assignment,
         newData: rows[0],
       });
+      await notifyUsers(manager, [assignment.user_id], {
+        type: 'ASSIGNMENT_CHANGED',
+        title: 'Your district lead changed',
+        entity_type: 'user_district_assignment',
+        entity_id: String(rows[0].id),
+      });
       return rows[0];
     });
   }
@@ -177,6 +190,12 @@ export class DistrictAssignmentService {
         entityId: assignmentId,
         oldData: assignment,
         newData: { ...assignment, is_active: false },
+      });
+      await notifyUsers(manager, [assignment.user_id], {
+        type: 'ASSIGNMENT_CHANGED',
+        title: 'A district assignment was removed',
+        entity_type: 'user_district_assignment',
+        entity_id: assignmentId,
       });
       return { id: assignmentId, is_active: false };
     });

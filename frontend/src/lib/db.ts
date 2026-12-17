@@ -51,6 +51,34 @@ interface SurveyDB extends DBSchema {
     key: string;
     value: { key: string; client: PersistedClient };
   };
+  complaints: {
+    key: string;
+    value: StoredComplaint;
+    indexes: { 'by-owner': string };
+  };
+}
+
+export interface StoredComplaintMedia {
+  kind: 'PHOTO' | 'AUDIO' | 'VIDEO';
+  blob: Blob;
+  name: string;
+  duration_s: number | null;
+}
+
+export interface StoredComplaint {
+  id: string;
+  owner_id: string;
+  district_id: number;
+  district_name: string;
+  category: string;
+  message: string;
+  lat: number;
+  lng: number;
+  accuracy_m: number | null;
+  client_created_at: string;
+  media: StoredComplaintMedia[];
+  status: 'pending' | 'failed';
+  error?: string;
 }
 
 export interface StoredPhoto {
@@ -73,7 +101,7 @@ let db: IDBPDatabase<SurveyDB> | null = null;
 export async function getDB(): Promise<IDBPDatabase<SurveyDB>> {
   if (db) return db;
 
-  db = await openDB<SurveyDB>('survey-pwa', 8, {
+  db = await openDB<SurveyDB>('survey-pwa', 9, {
     upgrade(database, oldVersion, _newVersion, transaction) {
       // ── Fresh install ──────────────────────────────────────────────────────
       if (oldVersion < 1) {
@@ -129,6 +157,11 @@ export async function getDB(): Promise<IDBPDatabase<SurveyDB>> {
 
       if (oldVersion < 8) {
         database.createObjectStore('query_cache', { keyPath: 'key' });
+      }
+
+      if (oldVersion < 9) {
+        const complaintStore = database.createObjectStore('complaints', { keyPath: 'id' });
+        complaintStore.createIndex('by-owner', 'owner_id');
       }
     },
   });
@@ -247,4 +280,20 @@ export async function getSyncLogs(ownerId: string): Promise<
   const database = await getDB();
   const all = await database.getAllFromIndex('sync_log', 'by-owner', ownerId);
   return all.reverse(); // newest first
+}
+
+// ── Complaints (offline queue) ────────────────────────────────
+export async function saveComplaint(complaint: StoredComplaint): Promise<void> {
+  const database = await getDB();
+  await database.put('complaints', complaint);
+}
+
+export async function getComplaintsForOwner(ownerId: string): Promise<StoredComplaint[]> {
+  const database = await getDB();
+  return database.getAllFromIndex('complaints', 'by-owner', ownerId);
+}
+
+export async function deleteComplaint(id: string): Promise<void> {
+  const database = await getDB();
+  await database.delete('complaints', id);
 }

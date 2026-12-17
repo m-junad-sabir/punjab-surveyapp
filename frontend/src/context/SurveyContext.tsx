@@ -26,6 +26,7 @@ import {
 import { getDeviceId } from '../lib/deviceId';
 import { queryClient, queryKeys } from '../lib/queryCache';
 import { scheduleIdle } from '../lib/scheduleIdle';
+import { uploadPendingComplaints } from '../lib/complaints';
 import type { SurveyForm, OfflineResponse, ReturnedResponsePayload } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -258,6 +259,7 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
               staleTime: Infinity,
             });
             void refreshReturnedResponses();
+            void uploadPendingComplaints(user.user_id).catch(() => undefined);
           }
         });
       }

@@ -30,6 +30,8 @@ import { PhotoStorageService }   from './bll/services/photo-storage.service';
 import { SurveyResponseService } from './bll/services/survey-response.service';
 import { DistrictAssignmentService } from './bll/services/district-assignment.service';
 import { PermissionAdminService } from './bll/services/permission-admin.service';
+import { NotificationService } from './bll/services/notification.service';
+import { ComplaintService } from './bll/services/complaint.service';
 
 // ─── Controllers ──────────────────────────────────────────────────────────────
 import { AuthController }           from './controllers/auth.controller';
@@ -39,6 +41,8 @@ import { IndustrialUnitController } from './controllers/industrial-unit.controll
 import { SurveyResponseController } from './controllers/survey-response.controller';
 import { DistrictAssignmentController } from './controllers/district-assignment.controller';
 import { PermissionAdminController } from './controllers/permission-admin.controller';
+import { NotificationController } from './controllers/notification.controller';
+import { ComplaintController } from './controllers/complaint.controller';
 
 const databaseLogger = new Logger('Database');
 
@@ -92,6 +96,8 @@ const databaseLogger = new Logger('Database');
     SurveyResponseController,
     DistrictAssignmentController,
     PermissionAdminController,
+    NotificationController,
+    ComplaintController,
   ],
 
   providers: [
@@ -104,6 +110,8 @@ const databaseLogger = new Logger('Database');
     SurveyResponseService,
     DistrictAssignmentService,
     PermissionAdminService,
+    NotificationService,
+    ComplaintService,
   ],
 })
 export class AppModule {}

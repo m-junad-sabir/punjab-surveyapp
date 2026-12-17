@@ -28,6 +28,8 @@ const sync_validation_1 = require("./sync-validation");
 const formal_ids_1 = require("./formal-ids");
 const survey_questionnaire_1 = require("./survey-questionnaire");
 const district_scope_1 = require("../../common/utils/district-scope");
+const notifications_1 = require("../../common/utils/notifications");
+const SYNC_FAILURE_ALERT_THRESHOLD = 3;
 const survey_response_writer_1 = require("./survey-response-writer");
 function nameSimilarity(a, b) {
     const s1 = (a ?? '').toLowerCase().trim();
@@ -447,6 +449,15 @@ let SyncService = class SyncService {
                VALUES ($1, 'SUBMITTED', $2, $3, $4, NOW())`, [linkedUnitId, user_id, resp.response_id, surveyResp.revision]);
                     }
                     await trx.save(survey_response_entity_1.SurveyResponse, surveyResp);
+                    await (0, notifications_1.notifyUsers)(trx, [assignment.assigned_supervisor_id], {
+                        type: isResubmission ? 'SURVEY_RESUBMITTED' : 'SURVEY_SUBMITTED',
+                        title: isResubmission
+                            ? `Survey ${responseCode} resubmitted (revision ${surveyResp.revision})`
+                            : `New survey ${responseCode} awaiting review`,
+                        body: isDuplicate ? 'Flagged as a possible duplicate.' : null,
+                        entity_type: 'survey_response',
+                        entity_id: resp.response_id,
+                    });
                     await (0, survey_response_writer_1.saveNormalizedSurveyAnswers)(trx, resp.response_id, answers, questions, isPermanentlyClosed);
                     await this.photoService.attachRequiredPhotos(trx, resp.form_id, resp.response_id, user_id, answers);
                     if (isDuplicate && matchedUnitId) {
@@ -506,6 +517,19 @@ let SyncService = class SyncService {
               records_rejected  = $4,
               status            = $5
         WHERE id = $6`, [responses.length, successCount, duplicates, failed, finalStatus, syncLogId]);
+        if (failed >= SYNC_FAILURE_ALERT_THRESHOLD) {
+            try {
+                await (0, notifications_1.notifyUsers)(this.dataSource, await (0, notifications_1.districtLeadIds)(this.dataSource, null), {
+                    type: 'SYNC_FAILURES',
+                    title: `${failed} survey uploads failed in one sync`,
+                    body: `Sync ${syncLogId} from device ${device_id ?? 'unknown'}.`,
+                    entity_type: 'sync_log',
+                    entity_id: String(syncLogId),
+                });
+            }
+            catch {
+            }
+        }
         return { sync_id: syncLogId, status: finalStatus.toLowerCase(), results };
     }
     async resolveSurveyorAssignment(manager, unitId, surveyorId) {

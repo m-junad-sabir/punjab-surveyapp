@@ -47,6 +47,10 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { code: 'reports.view', description: 'View survey reports.' },
   { code: 'export.excel', description: 'Export survey data.' },
   { code: 'audit.view', description: 'View audit and backup logs.' },
+  { code: 'page.complaints.view', description: 'Open the Complaint Center.' },
+  { code: 'complaints.create', description: 'Report a complaint or field issue.' },
+  { code: 'complaints.view', description: 'View complaints in scope.' },
+  { code: 'complaints.manage', description: 'Change complaint status and comment on complaints.' },
 ];
 
 export const MANAGED_PERMISSION_CODES = PERMISSION_DEFINITIONS.map(({ code }) => code);
