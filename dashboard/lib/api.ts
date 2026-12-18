@@ -125,6 +125,71 @@ export interface ComplaintDetail extends ComplaintRow {
 
 export const notificationStreamUrl = (token: string) =>
   `${API_BASE}/notifications/stream?access_token=${encodeURIComponent(token)}`;
+export const dashboardStreamUrl = (token: string) =>
+  `${API_BASE}/dashboard/stream?access_token=${encodeURIComponent(token)}`;
+
+export type SurveyStatus = 'DRAFT' | 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'RETURNED' | 'REJECTED';
+
+export interface DistrictStats {
+  district_id: number;
+  district_name: string;
+  division_id: number;
+  division_name: string;
+  registered_units: number;
+  confirmed: number;
+  pending_review: number;
+  in_progress: number;
+  rejected: number;
+  surveyors: number;
+  active_surveyors: number;
+}
+
+export interface DashboardSummary {
+  generated_at: string;
+  survey_period: { start: string; end: string };
+  districts: DistrictStats[];
+  enumerators: { assigned: number; active: number; unassigned: number };
+  monthly: Array<{ month: string; confirmed: number }>;
+  operation_status: Partial<Record<string, number>>;
+}
+
+export interface SurveyRecord {
+  id: string;
+  response_code: string | null;
+  unit_id: string;
+  unit_code: string | null;
+  unit_name: string;
+  division_name: string | null;
+  district_name: string | null;
+  tehsil_name: string | null;
+  surveyor_name: string | null;
+  status: SurveyStatus;
+  revision: number;
+  rejection_reason: string | null;
+  submitted_at: string | null;
+  confirmed_at: string | null;
+  last_activity_at: string | null;
+  operation_status: string | null;
+}
+
+export interface SurveyQuery {
+  division_id?: number | null;
+  status?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+function queryString(params: Record<string, string | number | null | undefined>) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
 
 export async function fetchAttachmentUrl(token: string, id: string): Promise<string> {
   const response = await fetch(`${API_BASE}/complaints/attachments/${encodeURIComponent(id)}`, {
@@ -135,6 +200,18 @@ export async function fetchAttachmentUrl(token: string, id: string): Promise<str
 }
 
 export const dashboardApi = {
+  summary: (token: string, divisionId: number | null) =>
+    request<DashboardSummary>(`/dashboard/summary${queryString({ division_id: divisionId })}`, token),
+  surveys: (token: string, query: SurveyQuery) =>
+    request<{ items: SurveyRecord[]; total: number; page: number; limit: number }>(
+      `/dashboard/surveys${queryString({ ...query })}`, token),
+  exportSurveys: (token: string, query: SurveyQuery) =>
+    request<{ items: SurveyRecord[]; truncated: boolean }>(
+      `/dashboard/surveys/export${queryString({ ...query, page: undefined, limit: undefined })}`, token),
+  approveUnit: (token: string, unitId: string, responseId: string) =>
+    request<unknown>(`/industrial-units/${encodeURIComponent(unitId)}/approve`, token, 'POST', { response_id: responseId }),
+  rejectUnit: (token: string, unitId: string, responseId: string, remarks: string) =>
+    request<unknown>(`/industrial-units/${encodeURIComponent(unitId)}/reject`, token, 'POST', { response_id: responseId, remarks }),
   notifications: (token: string) =>
     request<{ items: DashboardNotification[]; unread_count: number }>('/notifications', token),
   markNotificationRead: (token: string, id: string) =>

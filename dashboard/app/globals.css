@@ -14,3 +14,14 @@
 .notification-item{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;padding:8px;color:inherit}.notification-item:hover{background:#f4f7fb}.notification-item.unread{background:#eef5fd}.notification-item span{color:#55708e}.notification-item small{color:#8aa0b8;font-size:10px}
 .complaint-message{white-space:pre-wrap;line-height:1.5}.complaint-media{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.complaint-photo{width:120px;height:90px;object-fit:cover;border-radius:8px}.complaint-video{max-width:100%;max-height:220px;border-radius:8px}
 .complaint-comments{margin:10px 0;max-height:180px;overflow-y:auto}.complaint-comments p{margin:6px 0}.form-error{color:#c2414b;padding:0 16px}
+
+/* Live dashboard */
+.live-badge.live-live{border-color:#bfe6d6;color:#1a8f68;background:#effaf5}
+.live-badge.live-live i{background:#20b889}
+.live-badge.live-offline{border-color:#f1c9cc;color:#c05861;background:#fff5f5}
+.live-badge.live-offline i{background:#e16872}
+.load-error{color:#c05861;background:#fff5f5;border-color:#f1c9cc;align-items:center}
+.load-error .text-btn{margin-left:auto;display:inline-flex;align-items:center;gap:4px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.btn-danger{background:#d9545f;border:1px solid #d9545f;color:white}
+.reject-remarks{width:100%;min-height:80px;margin-bottom:12px;padding:10px;border:1px solid #d6e0ec;border-radius:5px;font:inherit;resize:vertical}
