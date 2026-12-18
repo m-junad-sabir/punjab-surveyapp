@@ -32,6 +32,7 @@ import { DistrictAssignmentService } from './bll/services/district-assignment.se
 import { PermissionAdminService } from './bll/services/permission-admin.service';
 import { NotificationService } from './bll/services/notification.service';
 import { ComplaintService } from './bll/services/complaint.service';
+import { DashboardService } from './bll/services/dashboard.service';
 
 // ─── Controllers ──────────────────────────────────────────────────────────────
 import { AuthController }           from './controllers/auth.controller';
@@ -43,6 +44,7 @@ import { DistrictAssignmentController } from './controllers/district-assignment.
 import { PermissionAdminController } from './controllers/permission-admin.controller';
 import { NotificationController } from './controllers/notification.controller';
 import { ComplaintController } from './controllers/complaint.controller';
+import { DashboardController } from './controllers/dashboard.controller';
 
 const databaseLogger = new Logger('Database');
 
@@ -98,6 +100,7 @@ const databaseLogger = new Logger('Database');
     PermissionAdminController,
     NotificationController,
     ComplaintController,
+    DashboardController,
   ],
 
   providers: [
@@ -112,6 +115,7 @@ const databaseLogger = new Logger('Database');
     PermissionAdminService,
     NotificationService,
     ComplaintService,
+    DashboardService,
   ],
 })
 export class AppModule {}
