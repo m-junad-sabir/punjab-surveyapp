@@ -1,8 +1,8 @@
 # Punjab Industrial Survey Dashboard
 
 Dashboard built with Next.js, React, TypeScript, Leaflet, Chart.js and Tailwind
-CSS. Survey figures and records remain **synthetic**; authentication and role
-permission administration use the shared NestJS API.
+CSS. All survey figures, records, authentication and role administration use
+the shared NestJS API.
 
 ## Run locally
 
@@ -19,37 +19,36 @@ The app is a static export (`next.config.mjs` uses `output: "export"`), so
 `netlify.toml` (build `npm run build`, publish `out`, Node 22) and override
 the Netlify UI values.
 
-## Demonstration walkthrough
+## Using the dashboard
 
-- Choose a division in the filter bar, click a map district, or select a summary
-  row. Coverage indicators, charts, activity and submissions update together.
-- Switch the monthly chart between monthly and cumulative counts.
-- Expand the map or switch to assigned-unit markers.
-- Open Survey Records, search, filter statuses, paginate and inspect a record.
-- Export the filtered submission register as CSV.
-- Explore the deployment, mapping and reports views using the sidebar.
+- Choose a division or reporting period in the filter bar, click a map district,
+  or select a summary row. KPIs, charts, the register and activity update together.
+- Open Survey Records (or Data Validation for the review queue), search, filter,
+  paginate and open a submission to approve or reject it (permission-gated).
+- Export the filtered register as CSV (`export.excel`, max 10,000 rows).
 
-Date filters apply to submissions and activity only; KPI coverage and trend
-fixtures represent the entire demonstration round, as explained in the UI.
-Administrative screens are permission-gated; the Roles & Permissions page
-updates role grants and individual ALLOW/DENY exceptions through the API.
+Date filters apply to the survey register, activity log and exports; KPIs and
+coverage are cumulative. Administrative screens are permission-gated; the Roles &
+Permissions page updates role grants and ALLOW/DENY exceptions through the API.
 
-## Database alignment and limitations
+## Live data
 
-The supplied PostgreSQL/PostGIS schema is preserved. The synthetic record model
-uses `industrial_units` geography, `survey_responses.status`, surveyor identifiers
-from `users`, and operation codes from `lookup_values`. Confirmed survey totals
-represent distinct units in this fixture; a live implementation must count
-distinct `unit_id` for a selected survey round to avoid counting repeat visits.
-Awaiting-survey counts are distinct from `PENDING_CONFIRMATION` review status.
-Deployment, assignment targets, survey schedule and completeness buckets are
-illustrative aggregates, not metrics derived from the supplied database.
+All figures come from the NestJS API (`/dashboard/summary`, `/dashboard/surveys`,
+`/dashboard/surveys/export`), scoped by the signed-in user's district assignments.
+`/dashboard/stream` (SSE) signals changes so the page re-fetches immediately; if
+the stream drops (for example, Render free tier waking up) the page polls every
+60 seconds until it reconnects.
 
-`lib/demo-data.ts` remains the isolated fixture layer for dashboard metrics and
-survey records. Do not expose PostgreSQL credentials to the client. API access
-uses expiring Bearer tokens from the shared auth service; production
-`CORS_ORIGIN` must include the Dashboard origin. Live reporting, editing and GPS
-tracking are not implemented in this presentation prototype.
+- "Total industrial units" counts units registered by field teams; no target
+  universe is loaded, so completion % is confirmed surveys / registered units.
+- "Active enumerators" are assigned surveyors with survey activity in the last 7 days.
+- "Days elapsed" uses the optional `system_settings` key `survey_period`
+  (`{"start":"YYYY-MM-DD","end":"YYYY-MM-DD"}`), defaulting to 2026-06-01 to 2027-04-30.
+- Questionnaire completeness is shown as unavailable until section scoring exists.
+- Units without a `district_id` (legacy rows) cannot be scoped and are excluded.
+
+Do not expose PostgreSQL credentials to the client. Production `CORS_ORIGIN`
+must include the Dashboard origin.
 
 ## Geography and attribution
 
@@ -58,7 +57,7 @@ The locally bundled district geometry is public-domain geoBoundaries PAK ADM2
 https://www.geoboundaries.org/api/current/gbOpen/PAK/ADM2/ .
 Source dataset: https://github.com/wmgeolab/geoBoundaries .
 District boundaries may reflect historical administrative geography.
-Division grouping and marker locations are demonstrative, not authoritative.
+Districts are matched to database districts by name; division marker positions are approximate label anchors.
 Online basemap tiles are provided by OpenStreetMap with attribution
 shown on the map. Local district geometry and charts work without basemap tiles;
 an internet connection is required to load the background basemap.

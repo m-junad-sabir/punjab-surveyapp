@@ -2,6 +2,23 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-18 — Workplan 4 Chapter 16: live MIS dashboard
+
+### Added
+
+- Dashboard API (`page.dashboard.view`, district-scoped): `GET /dashboard/summary?division_id` (per-district registered/confirmed/pending/in-progress/rejected counts, enumerator activity, last-6-months confirmations, operation status, survey period), `GET /dashboard/surveys` (search, status, division, PKT date range, pagination), `GET /dashboard/surveys/export` (also needs `export.excel`, max 10,000 rows), and an SSE change stream at `GET /dashboard/stream` (DB-polled every 10 s, 25 s heartbeat).
+- Optional `system_settings` key `survey_period` (`{"start","end"}`) drives "Days elapsed"; it defaults to 2026-06-01 to 2027-04-30. No migration is required.
+
+### Changed
+
+- The dashboard now uses live data instead of `lib/demo-data.ts` (removed) and keeps the prototype layout. KPIs, the division/district tables, the map (districts coloured by confirmed % of registered units), the monthly chart, the enumerator and operation-status donuts, the register, the activity log and CSV export all come from the API. The page re-fetches on SSE changes and polls every 60 s while the stream is down.
+- The survey detail modal approves or rejects submissions awaiting review (`surveys.approve` / `surveys.reject`; rejection needs a reason of at least 10 characters). The Data Validation badge shows the live pending-review count.
+- The fourth KPI is now "Awaiting review". Questionnaire completeness shows "Unavailable" because no reliable source exists. The enumerator donut shows Active / Idle / Unassigned.
+
+### Validation
+
+- All 24 backend Jest suites (236 tests) pass. Dashboard type-check and `next build` pass. The dashboard SQL was smoke-tested against a local Postgres database for admin and supervisor scopes, filters, export and the stream signature.
+
 ## 2026-12-17 — Workplan 4 Phases 13 and 10: notifications and complaints
 
 ### Added
