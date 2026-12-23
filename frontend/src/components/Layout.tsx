@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSurvey } from '../context/SurveyContext';
 import NavDrawer from './NavDrawer';
 import PageSkeleton from './PageSkeleton';
+import { useUnreadNotifications } from '../lib/notifications';
 
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard':  'Punjab Survey',
@@ -13,11 +14,20 @@ const PAGE_TITLES: Record<string, string> = {
   '/sync':       'Sync Data',
   '/supervisor': 'Approval Queue',
   '/help':       'Help',
+  '/complaints': 'Complaints',
 };
 
 export default function Layout() {
   const { user, hasPermission, sessionWarning } = useAuth();
-  const { pendingCount, isOnline } = useSurvey();
+  const { pendingCount, isOnline, refreshReturnedResponses } = useSurvey();
+  const notifications = useUnreadNotifications(Boolean(user));
+  const returnedUnread = notifications.items.filter((item) => item.type === 'SURVEY_REJECTED');
+  const bannerItem = returnedUnread[0] ?? notifications.items[0];
+
+  useEffect(() => {
+    if (returnedUnread.length) void refreshReturnedResponses(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnedUnread.length]);
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isDashboard = useMatch('/dashboard') !== null;
@@ -34,7 +44,7 @@ export default function Layout() {
 
   const tabs: Array<{ to: string; icon: string; label: string; badge?: number }> = [
     { to: '/dashboard', icon: '⊞',   label: 'Home'    },
-    { to: '/surveys',   icon: '◧',   label: 'Surveys' },
+    { to: '/surveys',   icon: '◧',   label: 'Surveys', badge: returnedUnread.length },
     { to: '/sync',      icon: '↻',   label: 'Sync',   badge: pendingCount },
     ...(hasPermission('SURVEY_CONFIRM') ? [{ to: '/supervisor', icon: '✓', label: 'Review' }] : []),
   ];
@@ -53,6 +63,11 @@ export default function Layout() {
           onClick={() => setDrawerOpen(true)}
         >
           ☰
+          {notifications.items.length > 0 && (
+            <span className="nav-badge" aria-label={`${notifications.items.length} unread notifications`}>
+              {notifications.items.length > 9 ? '9+' : notifications.items.length}
+            </span>
+          )}
         </button>
         <span className="app-bar-title">{title}</span>
         <div className="app-bar-actions">
@@ -109,6 +124,25 @@ export default function Layout() {
           fontSize: 12,
         }}>
           {sessionWarning}
+        </div>
+      )}
+
+      {bannerItem && (
+        <div role="status" style={{
+          display: 'flex', gap: 8, alignItems: 'flex-start',
+          padding: '8px 12px', fontSize: 12,
+          background: bannerItem.type === 'SURVEY_REJECTED' ? '#fdecea' : 'var(--warning-bg, #fff4d6)',
+          color: bannerItem.type === 'SURVEY_REJECTED' ? '#b71c1c' : 'var(--text)',
+        }}>
+          <div style={{ flex: 1 }}>
+            <strong>{bannerItem.title}</strong>
+            {bannerItem.body && <div>{bannerItem.body}</div>}
+            {notifications.items.length > 1 && <div>+{notifications.items.length - 1} more unread</div>}
+          </div>
+          <button type="button" className="btn btn-ghost" onClick={() => void notifications.markRead(bannerItem.id)}>Dismiss</button>
+          {notifications.items.length > 1 && (
+            <button type="button" className="btn btn-ghost" onClick={() => void notifications.markAllRead()}>Clear all</button>
+          )}
         </div>
       )}
 

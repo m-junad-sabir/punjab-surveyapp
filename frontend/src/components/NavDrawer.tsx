@@ -19,6 +19,7 @@ const pageLinks = [
   { to: '/surveys/new', label: 'New Survey', icon: '＋' },
   { to: '/sync', label: 'Sync', icon: '↻' },
   { to: '/supervisor', label: 'Review', icon: '✓', permission: 'SURVEY_CONFIRM' },
+  { to: '/complaints', label: 'Complaints', icon: '⚑' },
   { to: '/help', label: 'Help', icon: '?' },
 ] as const;
 
@@ -247,10 +248,6 @@ export default function NavDrawer({ open, onClose }: Props) {
                 </NavLink>
               );
             })}
-            <div className="nav-drawer-link nav-drawer-disabled" aria-disabled="true">
-              <span className="nav-drawer-link-icon" aria-hidden="true">⚑</span>
-              <span>Complaints <small>Coming in Phase 10</small></span>
-            </div>
           </section>
 
           <section className="nav-drawer-section" aria-label="Profile and settings">

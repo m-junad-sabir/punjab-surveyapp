@@ -18,6 +18,7 @@ const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const industrial_unit_entity_1 = require("../../dal/entities/industrial-unit.entity");
 const district_scope_1 = require("../../common/utils/district-scope");
+const notifications_1 = require("../../common/utils/notifications");
 const UNIT_PAGE_SIZE = 50;
 const MAX_UNIT_PAGE_SIZE = 100;
 const UNIT_STATUSES = ['PENDING', 'CONFIRMED', 'RETURNED', 'REJECTED'];
@@ -154,7 +155,7 @@ let IndustrialUnitService = class IndustrialUnitService {
             if (unit.approval_status !== 'PENDING') {
                 throw new common_1.BadRequestException('Only pending industrial units can be approved.');
             }
-            const responses = await manager.query(`SELECT response.id, response.revision
+            const responses = await manager.query(`SELECT response.id, response.revision, response.surveyor_id, response.response_code
            FROM survey_responses response
            JOIN industrial_units unit ON unit.id = response.unit_id
           WHERE response.unit_id = $1
@@ -181,6 +182,13 @@ let IndustrialUnitService = class IndustrialUnitService {
                 await manager.query(`INSERT INTO unit_approval_log
              (unit_id, action, acted_by, response_id, remarks, revision, acted_at)
            VALUES ($1, 'CONFIRMED', $2, $3, $4, $5, NOW())`, [unitId, supervisorId, response.id, dto.remarks ?? null, response.revision]);
+                await (0, notifications_1.notifyUsers)(manager, [response.surveyor_id], {
+                    type: 'SURVEY_APPROVED',
+                    title: response.response_code ? `Survey ${response.response_code} approved` : 'Survey approved',
+                    body: `"${unit.name}" was approved.`,
+                    entity_type: 'survey_response',
+                    entity_id: response.id,
+                });
             }
             if (!responses.length) {
                 await manager.query(`INSERT INTO unit_approval_log
@@ -212,7 +220,7 @@ let IndustrialUnitService = class IndustrialUnitService {
             if (unit.approval_status !== 'PENDING') {
                 throw new common_1.BadRequestException('Only pending industrial units can be returned.');
             }
-            const responses = await manager.query(`SELECT response.id, response.revision
+            const responses = await manager.query(`SELECT response.id, response.revision, response.surveyor_id, response.response_code
            FROM survey_responses response
            JOIN industrial_units unit ON unit.id = response.unit_id
           WHERE response.unit_id = $1
@@ -239,6 +247,13 @@ let IndustrialUnitService = class IndustrialUnitService {
                 await manager.query(`INSERT INTO unit_approval_log
              (unit_id, action, acted_by, response_id, remarks, revision, section_code, acted_at)
            VALUES ($1, 'REJECTED', $2, $3, $4, $5, $6, NOW())`, [unitId, supervisorId, response.id, reason, response.revision, dto.section_code ?? null]);
+                await (0, notifications_1.notifyUsers)(manager, [response.surveyor_id], {
+                    type: 'SURVEY_REJECTED',
+                    title: response.response_code ? `Survey ${response.response_code} returned` : 'Survey returned',
+                    body: `"${unit.name}": ${reason}`,
+                    entity_type: 'survey_response',
+                    entity_id: response.id,
+                });
             }
             if (!responses.length) {
                 await manager.query(`INSERT INTO unit_approval_log

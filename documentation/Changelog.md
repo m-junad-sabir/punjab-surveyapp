@@ -2,6 +2,38 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-18 — Workplan 4 Chapter 16: live MIS dashboard
+
+### Added
+
+- Dashboard API (`page.dashboard.view`, district-scoped): `GET /dashboard/summary?division_id` (per-district registered/confirmed/pending/in-progress/rejected counts, enumerator activity, last-6-months confirmations, operation status, survey period), `GET /dashboard/surveys` (search, status, division, PKT date range, pagination), `GET /dashboard/surveys/export` (also needs `export.excel`, max 10,000 rows), and an SSE change stream at `GET /dashboard/stream` (DB-polled every 10 s, 25 s heartbeat).
+- Optional `system_settings` key `survey_period` (`{"start","end"}`) drives "Days elapsed"; it defaults to 2026-06-01 to 2027-04-30. No migration is required.
+
+### Changed
+
+- The dashboard now uses live data instead of `lib/demo-data.ts` (removed) and keeps the prototype layout. KPIs, the division/district tables, the map (districts coloured by confirmed % of registered units), the monthly chart, the enumerator and operation-status donuts, the register, the activity log and CSV export all come from the API. The page re-fetches on SSE changes and polls every 60 s while the stream is down.
+- The survey detail modal approves or rejects submissions awaiting review (`surveys.approve` / `surveys.reject`; rejection needs a reason of at least 10 characters). The Data Validation badge shows the live pending-review count.
+- The fourth KPI is now "Awaiting review". Questionnaire completeness shows "Unavailable" because no reliable source exists. The enumerator donut shows Active / Idle / Unassigned.
+
+### Validation
+
+- All 24 backend Jest suites (236 tests) pass. Dashboard type-check and `next build` pass. The dashboard SQL was smoke-tested against a local Postgres database for admin and supervisor scopes, filters, export and the stream signature.
+
+## 2026-12-17 — Workplan 4 Phases 13 and 10: notifications and complaints
+
+### Added
+
+- Migration 22 adds `notifications`, `complaints` (`PIC_00001` codes, GPS point, status workflow), `complaint_attachments`, `complaint_comments`, and the `page.complaints.view`, `complaints.create`, `complaints.view`, `complaints.manage` permissions.
+- Notifications API: `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all`, and an SSE stream at `GET /notifications/stream` (DB-polled; the `access_token` query parameter is accepted only on stream paths). Notifications are created on survey submit/resubmit (district supervisor), approve/reject (surveyor), repeated sync failures (admins), district assignment changes, and complaint create/update/comment.
+- Complaints API: multipart `POST /complaints` (idempotent client UUID, photos/voice/video with size limits), list/detail/status/comments endpoints scoped by district, and authenticated attachment download.
+- Mobile: Complaints page with district, GPS, category, message, photos, voice (2 min) and video (30 s) recording; complaints are saved to IndexedDB first and uploaded when online. Added a notification badge on the menu, a returned-surveys badge on the Surveys tab, and an unread notification banner.
+- Dashboard: live notification bell (SSE) with mark-read and complaint deep links, and a Complaint Center with a live list (refreshes on complaint notifications, with 20-second polling as a fallback), status-coloured map pins, filters, media playback, comments, and status changes.
+
+### Validation
+
+- Backend type-check passed; all 23 Jest suites passed, plus a new guard test for stream-only query tokens. Frontend and dashboard type-checks passed; frontend build passed; 76 of 77 frontend tests passed (existing login-branding failure).
+- Migration 22 has not been applied to a live database yet.
+
 ## 2026-12-16 — Workplan 4 Phase 8: district-based user hierarchy
 
 ### Added

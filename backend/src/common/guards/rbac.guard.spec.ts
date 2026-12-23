@@ -54,4 +54,14 @@ describe('RbacGuard effective permissions', () => {
     await expect(guard.canActivate(context as never)).resolves.toBe(true);
     expect(request.user.permissions).toEqual(['surveys.approve']);
   });
+
+  it('accepts an access_token query parameter only on SSE stream paths', async () => {
+    const stream = setup([]);
+    Object.assign(stream.request, { headers: {}, path: '/notifications/stream', query: { access_token: 'token' } });
+    await expect(stream.guard.canActivate(stream.context as never)).resolves.toBe(true);
+
+    const other = setup([]);
+    Object.assign(other.request, { headers: {}, path: '/notifications', query: { access_token: 'token' } });
+    await expect(other.guard.canActivate(other.context as never)).rejects.toThrow();
+  });
 });

@@ -5,6 +5,7 @@ import { getDeviceId } from '../lib/deviceId';
 import { useSurvey } from '../context/SurveyContext';
 import { useAuth } from '../context/AuthContext';
 import { queryClient, queryKeys } from '../lib/queryCache';
+import { uploadPendingComplaints } from '../lib/complaints';
 import PageSkeleton from '../components/PageSkeleton';
 import type { OfflineResponse, SyncItemResult } from '../types';
 
@@ -121,6 +122,7 @@ export default function SyncPage() {
       await refreshResponses();
       await queryClient.invalidateQueries({ queryKey: queryKeys.unitsPrefix(user!.user_id) });
       await refreshReturnedResponses(true);
+      await uploadPendingComplaints(user!.user_id).catch(() => 0);
       await load();
     } catch (err: any) {
       setError(err?.message ?? 'Sync failed. Please try again.');

@@ -29,10 +29,18 @@ let RbacGuard = class RbacGuard {
     async canActivate(context) {
         const request = context.switchToHttp().getRequest();
         const authHeader = request.headers['authorization'];
-        if (!authHeader?.startsWith('Bearer ')) {
+        const queryToken = request.query?.access_token;
+        const isStream = typeof request.path === 'string' && request.path.endsWith('/stream');
+        let token;
+        if (authHeader?.startsWith('Bearer ')) {
+            token = authHeader.slice(7);
+        }
+        else if (isStream && typeof queryToken === 'string' && queryToken) {
+            token = queryToken;
+        }
+        else {
             throw new common_1.UnauthorizedException('Missing or malformed Authorization header');
         }
-        const token = authHeader.slice(7);
         let payload;
         try {
             payload = this.jwtService.verify(token);
