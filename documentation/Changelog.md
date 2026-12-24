@@ -2,6 +2,10 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-24 — Blank survey drafts
+
+- New surveys are saved only after an answer is entered. Scrolling, changing sections, and adding an empty entry do not create a draft. Existing drafts still remember their section and scroll position.
+
 ## 2026-12-24 — Section A contact details
 
 - Phone fields display the 11-digit number as `0300-1234567` and save only digits. Existing email and website fields remain optional; when entered, emails must have valid syntax and websites must include a domain extension (such as `.pk` or `.com`). The website protocol is optional.

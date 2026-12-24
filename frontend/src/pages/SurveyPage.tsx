@@ -14,7 +14,7 @@ import { fieldFormatError, questionFormatError } from '../lib/surveyValidation';
 import { caretAfterSignificantChars, formatGroupedNumber, sanitizeNumericText } from '../lib/numberFormat';
 import { photoMetadataError, PHOTO_ACCURACY_WARNING_M } from '../lib/photoCapture';
 import { openPreferredCamera } from '../lib/camera';
-import { scrollSurveyToTop, surveySectionIndex, surveySectionStatus } from '../lib/surveyNavigation';
+import { hasAnswerContent, scrollSurveyToTop, surveySectionIndex, surveySectionStatus } from '../lib/surveyNavigation';
 import type { SectionStatus } from '../lib/surveyNavigation';
 import { clearHiddenAnswers, isQuestionVisible, utilizationBandCode } from '../lib/surveyVisibility';
 import {
@@ -2145,13 +2145,19 @@ export default function SurveyPage() {
     scrollPosition?: number;
   }>({ startedAt, createdAt: startedAt });
   const answersRef = useRef(answers);
-  const saverRef = useRef(new DraftSaver<OfflineResponse>(saveResponse));
+  const hasSavedResponseRef = useRef(false);
+  const saverRef = useRef(new DraftSaver<OfflineResponse>(async (response) => {
+    await saveResponse(response);
+    hasSavedResponseRef.current = true;
+  }));
   const debouncedSaveRef = useRef<DebouncedTask | null>(null);
   if (!debouncedSaveRef.current) debouncedSaveRef.current = new DebouncedTask();
   const savingRef = useRef(false);
   const exclusiveSaveRef = useRef(false);
   const topRef = useRef<HTMLDivElement>(null);
   const restoreViewRef = useRef(false);
+  const canSaveDraft = useCallback(() =>
+    hasSavedResponseRef.current || hasAnswerContent(answersRef.current), []);
 
   const buildResponse = useCallback((status: 'draft' | 'pending_sync'): OfflineResponse => {
     if (!form || !user?.user_id) throw new Error('The survey form or account is unavailable.');
@@ -2199,7 +2205,10 @@ export default function SurveyPage() {
 
   const save = useCallback(async (status: 'draft' | 'pending_sync', force = false) => {
     try {
-      const written = await saverRef.current.save(() => buildResponse(status), force);
+      const written = await saverRef.current.save(
+        () => status === 'draft' && !canSaveDraft() ? null : buildResponse(status),
+        force,
+      );
       setDirty(saverRef.current.dirty);
       if (written) {
         setSavedAt(new Date());
@@ -2209,7 +2218,7 @@ export default function SurveyPage() {
       setSaveError(`Unable to save the survey on this device: ${error instanceof Error ? error.message : 'Unknown error'}`);
       throw error;
     }
-  }, [buildResponse]);
+  }, [buildResponse, canSaveDraft]);
 
   const scheduleDebouncedSave = useCallback(() => {
     debouncedSaveRef.current?.schedule(() => {
@@ -2225,10 +2234,11 @@ export default function SurveyPage() {
     if (current.currentSectionCode === sectionCode && current.scrollPosition === nextScrollPosition) return;
     current.currentSectionCode = sectionCode;
     current.scrollPosition = nextScrollPosition;
+    if (!canSaveDraft()) return;
     saverRef.current.changed();
     setDirty(true);
     scheduleDebouncedSave();
-  }, [scheduleDebouncedSave]);
+  }, [canSaveDraft, scheduleDebouncedSave]);
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     saverRef.current.dirty && currentLocation.pathname !== nextLocation.pathname,
@@ -2327,6 +2337,7 @@ export default function SurveyPage() {
         setOwnerMismatch(true);
         return;
       }
+      hasSavedResponseRef.current = true;
       const map: Record<number, any> = {};
       r.answers.forEach((a) => { map[a.question_id] = a.answer_value; });
       metadataRef.current = {
@@ -2391,10 +2402,12 @@ export default function SurveyPage() {
     }
     const cleanedAnswers = clearHiddenAnswers(questions, next);
     answersRef.current = cleanedAnswers;
-    saverRef.current.changed();
-    setDirty(true);
     setAnswers(cleanedAnswers);
-    scheduleDebouncedSave();
+    if (canSaveDraft() || saverRef.current.dirty) {
+      saverRef.current.changed();
+      setDirty(true);
+      scheduleDebouncedSave();
+    }
     setErrors((previous) => {
       const remaining = { ...previous };
       delete remaining[qid];
@@ -2405,7 +2418,7 @@ export default function SurveyPage() {
       }
       return remaining;
     });
-  }, [form, scheduleDebouncedSave]);
+  }, [canSaveDraft, form, scheduleDebouncedSave]);
 
   if (ownerMismatch) {
     return (
@@ -2719,7 +2732,8 @@ export default function SurveyPage() {
             </div>
           </div>
 
-          <button className="btn btn-ghost btn-sm" onClick={saveAsDraft} disabled={saving}
+          <button className="btn btn-ghost btn-sm" onClick={saveAsDraft}
+            disabled={saving || (!hasSavedResponseRef.current && !hasAnswerContent(answers))}
             style={{ color: savedAt && !dirty ? 'var(--success)' : undefined, flexShrink: 0 }}>
             {saving ? '…' : '💾 Save'}
           </button>

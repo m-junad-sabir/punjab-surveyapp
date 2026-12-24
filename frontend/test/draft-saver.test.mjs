@@ -39,6 +39,20 @@ test('debounced task runs only the most recently scheduled save', async () => {
   assert.deepEqual(calls, ['latest']);
 });
 
+test('a queued save can skip a new draft whose last answer was cleared', async () => {
+  const writes = [];
+  const saver = new DraftSaver(async (value) => writes.push(value));
+  let snapshot = 'first answer';
+  saver.changed();
+  const queued = saver.save(() => snapshot);
+  snapshot = null;
+  saver.changed();
+  assert.equal(await queued, false);
+  assert.equal(await saver.save(() => null, true), false);
+  assert.equal(saver.dirty, false);
+  assert.deepEqual(writes, []);
+});
+
 test('edits made during a save stay dirty and queued writes use the latest snapshot', async () => {
   let release;
   const writes = [];
