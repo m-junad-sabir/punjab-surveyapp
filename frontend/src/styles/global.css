@@ -224,6 +224,15 @@ body {
   padding: 12px;
 }
 
+.page-scroll:has(> .survey-questionnaire) {
+  padding: 0;
+}
+.survey-questionnaire {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .page-skeleton { display: grid; gap: 14px; padding: 8px 0; }
 .skeleton-list { display: grid; gap: 10px; }
 .skeleton-card {
@@ -252,7 +261,7 @@ body {
 
 /* Bottom navigation bar */
 .bottom-nav {
-  height: 60px;
+  height: 50px;
   background: var(--surface);
   display: flex;
   align-items: stretch;

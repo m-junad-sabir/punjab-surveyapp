@@ -92,7 +92,7 @@ export default function SurveyListPage() {
         <h1>My Surveys</h1>
         <div className="flex items-center gap-8">
           <button className="btn btn-outline btn-sm" onClick={() => void refreshReturned()} disabled={!isOnline || refreshingReturned}>
-            {refreshingReturned ? 'Refreshing…' : 'Refresh'}
+            {refreshingReturned ? 'Refreshing…' : '🔄'}
           </button>
           <Link to="/surveys/new" className="btn btn-primary">➕ New Survey</Link>
         </div>

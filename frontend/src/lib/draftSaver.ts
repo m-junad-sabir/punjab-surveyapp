@@ -35,14 +35,14 @@ export class DraftSaver<T> {
     this.revision += 1;
   }
 
-  save(snapshot: () => T, force = false): Promise<boolean> {
+  save(snapshot: () => T | null, force = false): Promise<boolean> {
     const operation = this.queue.then(async () => {
       if (!force && !this.dirty) return false;
       const revision = this.revision;
       const value = snapshot();
-      await this.write(value);
+      if (value !== null) await this.write(value);
       this.savedRevision = revision;
-      return true;
+      return value !== null;
     });
     this.queue = operation.then(() => undefined, () => undefined);
     return operation;

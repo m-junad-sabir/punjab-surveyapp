@@ -2,6 +2,18 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-24 — Blank survey drafts
+
+- New surveys are saved only after an answer is entered. Scrolling, changing sections, and adding an empty entry do not create a draft. Existing drafts still remember their section and scroll position.
+
+## 2026-12-24 — Section A contact details
+
+- Phone fields display the 11-digit number as `0300-1234567` and save only digits. Existing email and website fields remain optional; when entered, emails must have valid syntax and websites must include a domain extension (such as `.pk` or `.com`). The website protocol is optional.
+
+## 2026-12-23 — Survey questionnaire layout
+
+- The questionnaire header and section controls now span the app content edge to edge and sit flush against the surrounding navigation. The question cards keep their existing side spacing.
+
 ## 2026-12-18 — Workplan 4 Chapter 16: live MIS dashboard
 
 ### Added
