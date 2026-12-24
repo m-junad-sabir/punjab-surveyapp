@@ -46,7 +46,7 @@ export default function SupervisorPage() {
           <p className="text-muted" style={{ marginTop: 4 }}>{pendingCount} unit{pendingCount !== 1 ? 's' : ''} pending review</p>
         </div>
         <button className="btn btn-outline btn-sm" onClick={() => void refetch()} disabled={!isOnline || isFetching}>
-          {isFetching ? 'Refreshing…' : '🔄 Refresh'}
+          {isFetching ? 'Refreshing…' : '🔄'}
         </button>
       </div>
 

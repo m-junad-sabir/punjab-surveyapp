@@ -5,6 +5,7 @@ import {
   SECTION_D_MAX_COUNT,
 } from './survey-questionnaire';
 import { clearNoCollaborationPurposes } from './section-k';
+import { isContactEmail } from './sync-validation';
 
 export interface SubmittedQuestion {
   id: number;
@@ -136,7 +137,7 @@ function validatePhone(value: unknown, label: string): void {
 
 function validateEmail(value: unknown, label: string): void {
   if (value === undefined || value === null || value === '') return;
-  if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+  if (typeof value !== 'string' || !isContactEmail(value)) {
     throw new Error(`${label} must be a valid email address.`);
   }
 }

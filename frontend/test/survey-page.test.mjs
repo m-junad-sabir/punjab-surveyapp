@@ -47,6 +47,7 @@ const server = await createServer({
 });
 after(() => server.close());
 const { default: SurveyPage } = await server.ssrLoadModule('/src/pages/SurveyPage.tsx');
+const { hasAnswerContent } = await server.ssrLoadModule('/src/lib/surveyNavigation.ts');
 
 function renderSurvey() {
   const router = createMemoryRouter([{ path: '/', element: React.createElement(SurveyPage) }]);
@@ -70,4 +71,15 @@ test('question cards show prompts and required badges without internal labels', 
 test('survey page does not display dashboard branding', () => {
   const html = renderSurvey();
   assert.doesNotMatch(html, /src="\/logos\/(?:punjab-industries\.png|nespak\.jpeg)"/);
+});
+
+test('an untouched survey cannot be saved manually', () => {
+  const html = renderSurvey();
+  assert.match(html, /<button[^>]*class="btn btn-ghost btn-sm"[^>]*disabled=""[^>]*>💾 Save<\/button>/);
+});
+
+test('blank structured entries do not count as draft content, but zero and No do', () => {
+  assert.equal(hasAnswerContent({ 1: '  ', 2: [{}, { notes: '', choice: null }], 3: [] }), false);
+  assert.equal(hasAnswerContent({ 1: [{ quantity: 0 }] }), true);
+  assert.equal(hasAnswerContent({ 1: { has_parent_company: false } }), true);
 });
