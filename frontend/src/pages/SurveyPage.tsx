@@ -2692,7 +2692,7 @@ export default function SurveyPage() {
     : 0;
 
   return (
-    <div ref={topRef} style={{ paddingBottom: 24 }}>
+    <div ref={topRef} className="survey-questionnaire">
 
       {/* ── Sticky top bar ── */}
       <div style={{
@@ -2806,7 +2806,7 @@ export default function SurveyPage() {
       </div>
 
       {/* Question list container: validation summary, visible-question count, empty state, and question cards. */}
-      <div style={{ padding: '10px 14px' }}>
+      <div style={{ padding: '10px 26px' }}>
 
         {/* Section validation banner */}
         {Object.keys(errors).length > 0 && (
@@ -2888,13 +2888,13 @@ export default function SurveyPage() {
 
       {/* Incomplete warning on last section */}
       {isLastSection && otherSectionErrors > 0 && (
-        <div className="alert alert-warning" style={{ margin: '0 14px 12px' }}>
+        <div className="alert alert-warning" style={{ margin: '0 26px 12px' }}>
           ⚠ {otherSectionErrors} field{otherSectionErrors > 1 ? 's' : ''} in earlier sections {otherSectionErrors > 1 ? 'need' : 'needs'} attention before submitting.
         </div>
       )}
 
       {isLastSection && (
-        <div style={{ padding: '0 14px 12px' }}>
+        <div style={{ padding: '0 26px 12px' }}>
           <button
             className="btn btn-outline"
             onClick={() => {
@@ -2912,7 +2912,7 @@ export default function SurveyPage() {
       {/* Sticky footer: previous/next section controls or final submit action. */}
       <div style={{
         position: 'sticky', bottom: 0, background: 'var(--surface)',
-        borderTop: '1px solid var(--border)', padding: '10px 14px',
+        borderTop: '1px solid var(--border)', padding: '10px 14px', marginTop: 'auto',
         display: 'flex', gap: 10, alignItems: 'center',
       }}>
         <button className="btn btn-ghost" onClick={goPrev} disabled={currentSection === 0} style={{ minWidth: 80 }}>

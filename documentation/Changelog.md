@@ -2,6 +2,10 @@
 
 All notable application changes are recorded here, grouped by the categories below.
 
+## 2026-12-23 — Survey questionnaire layout
+
+- The questionnaire header and section controls now span the app content edge to edge and sit flush against the surrounding navigation. The question cards keep their existing side spacing.
+
 ## 2026-12-18 — Workplan 4 Chapter 16: live MIS dashboard
 
 ### Added
