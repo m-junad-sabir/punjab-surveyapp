@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useBlocker, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
+import { IMaskInput } from 'react-imask';
 import { v4 as uuidv4 } from 'uuid';
 import { useSurvey } from '../context/SurveyContext';
 import { useAuth }   from '../context/AuthContext';
@@ -1240,14 +1241,21 @@ function InputFieldControl({ field, value, onChange, disabled, manualValue, onMa
 }) {
   switch (field.type) {
     case 'TEXT':
+      if (field.key === 'website') {
+        return <input className="form-input" type="text" inputMode="url" autoComplete="url"
+          autoCapitalize="none" spellCheck={false} value={value ?? ''}
+          onChange={(event) => onChange(event.target.value)} placeholder="example.com" />;
+      }
       return <input className="form-input" value={value ?? ''}
         onChange={(event) => onChange(event.target.value)} placeholder="Enter text…" />;
     case 'PHONE':
-      return <input className="form-input" type="tel" inputMode="numeric" maxLength={11}
-        pattern="[0-9]{11}" value={value ?? ''}
-        onChange={(event) => onChange(event.target.value)} placeholder="11-digit mobile number" />;
+      return <IMaskInput className="form-input" type="text" inputMode="numeric"
+        mask="0000-0000000" unmask={true} value={typeof value === 'string' ? value : ''}
+        onAccept={(digits) => { if (digits !== (value ?? '')) onChange(digits); }}
+        placeholder="0300-1234567" />;
     case 'EMAIL':
       return <input className="form-input" type="email" autoComplete="email" value={value ?? ''}
+        autoCapitalize="none" spellCheck={false}
         onChange={(event) => onChange(event.target.value)} placeholder="name@example.com" />;
     case 'NUMBER':
       return <GroupedNumberInput value={value} onChange={onChange} emitText={preserveNumericText}

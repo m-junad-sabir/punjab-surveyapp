@@ -21,6 +21,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+const contactDomainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/i;
+const emailAtomPattern = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+$/i;
+
+function isContactEmail(value: string): boolean {
+  const [local, domain, extra] = value.trim().split('@');
+  return extra === undefined && domain !== undefined && local.length <= 64 &&
+    local.split('.').every((atom) => emailAtomPattern.test(atom)) && contactDomainPattern.test(domain);
+}
+
+function isContactWebsite(value: string): boolean {
+  const match = /^(?:https?:\/\/)?([^:/?#\s\\]+)(?::(\d{1,5}))?(?:[/?#][^\s\\]*)?$/i.exec(value.trim());
+  return match !== null && contactDomainPattern.test(match[1]) &&
+    (match[2] === undefined || Number(match[2]) <= 65535);
+}
+
 export function fieldFormatError(field: SurveyInputField, value: unknown): string | null {
   if (value === undefined || value === null || value === '') return null;
   if (field.type === 'TEXT' && typeof value !== 'string') {
@@ -34,9 +49,13 @@ export function fieldFormatError(field: SurveyInputField, value: unknown): strin
     return `${field.label} must contain exactly 11 digits.`;
   }
   if (field.type === 'EMAIL' && (
-    typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+    typeof value !== 'string' || !isContactEmail(value)
   )) {
     return `${field.label} must be a valid email address.`;
+  }
+  if (field.type === 'TEXT' && field.key === 'website' &&
+      (typeof value !== 'string' || !isContactWebsite(value))) {
+    return `${field.label} must be a valid web address with a domain extension (e.g. example.com).`;
   }
   if (field.type === 'YES_NO' && typeof value !== 'boolean') {
     return `${field.label} must be Yes or No.`;

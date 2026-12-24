@@ -16,6 +16,21 @@ describe('sync answer format validation', () => {
       .toBe('Year of establishment must be a whole number between 1800 and 2100.');
   });
 
+  it('validates optional contact emails and websites before sync', () => {
+    expect(surveyAnswerFormatError('A_CONTACT', { contact_email: '', website: '' })).toBeNull();
+    expect(surveyAnswerFormatError('A_CONTACT', {
+      contact_email: 'sales.ops+survey@example.com.pk',
+      website: 'https://example.com.pk/about?q=1',
+    })).toBeNull();
+    expect(surveyAnswerFormatError('A_CONTACT', { website: 'example.pk' })).toBeNull();
+    expect(surveyAnswerFormatError('A_PARENT_COMPANY_DETAILS', { email: 'sales..ops@example.com' }))
+      .toBe('Email must be a valid email address.');
+    for (const website of ['https://example/path.txt', 'example..pk', 'ftp://example.com', '127.0.0.1']) {
+      expect(surveyAnswerFormatError('A_CONTACT', { website }))
+        .toBe('Website must be a valid web address with a domain extension (e.g. example.com).');
+    }
+  });
+
   it('rejects malformed repeatable answers before they reach persistence', () => {
     expect(surveyAnswerFormatError('C_PRODUCTS', { product_name: 1 }))
       .toBe('Answer must be a list of entries.');
