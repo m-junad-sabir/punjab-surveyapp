@@ -125,14 +125,32 @@ test('working-day and working-month validation handles blanks, boundaries, and i
 
 test('field validation reports database length, type, and range constraints', () => {
   const email = { key: 'contact_email', label: 'Email', type: 'EMAIL', max_length: 120 };
-  assert.equal(fieldFormatError(email, `${'a'.repeat(111)}@test.com`), null);
-  assert.equal(fieldFormatError(email, `${'a'.repeat(112)}@test.com`), 'Email must be 120 characters or fewer.');
+  assert.equal(fieldFormatError(email, `${'a'.repeat(64)}@${'b'.repeat(51)}.com`), null);
+  assert.equal(fieldFormatError(email, `${'a'.repeat(64)}@${'b'.repeat(52)}.com`), 'Email must be 120 characters or fewer.');
   assert.equal(fieldFormatError(email, 'not-an-email'), 'Email must be a valid email address.');
 
   const year = { key: 'establishment_year', label: 'Year of establishment', type: 'YEAR', min: 1800, max: 2026 };
   assert.equal(fieldFormatError(year, 1800), null);
   assert.equal(fieldFormatError(year, 1799), 'Year of establishment must be a whole number between 1800 and 2026.');
   assert.equal(fieldFormatError(year, 'not-a-year'), 'Year of establishment must be a whole number between 1800 and 2026.');
+});
+
+test('contact fields reject malformed emails and websites without a domain suffix', () => {
+  const email = { key: 'email', label: 'Email', type: 'EMAIL' };
+  const website = { key: 'website', label: 'Website', type: 'TEXT' };
+  for (const value of ['', 'sales.ops+survey@example.com.pk']) {
+    assert.equal(fieldFormatError(email, value), null);
+  }
+  for (const value of ['sales..ops@example.com', 'sales@-example.com', 'sales@example']) {
+    assert.equal(fieldFormatError(email, value), 'Email must be a valid email address.');
+  }
+  for (const value of ['', 'example.pk', 'https://example.com.pk/about?q=1']) {
+    assert.equal(fieldFormatError(website, value), null);
+  }
+  for (const value of ['https://example/path.txt', 'example..pk', 'ftp://example.com', '127.0.0.1']) {
+    assert.equal(fieldFormatError(website, value),
+      'Website must be a valid web address with a domain extension (e.g. example.com).');
+  }
 });
 
 test('ordinary survey answers do not require structured field objects', () => {

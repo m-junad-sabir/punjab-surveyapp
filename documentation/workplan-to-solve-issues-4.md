@@ -133,7 +133,7 @@ The work is split into **three delivery waves** so the most important work ships
 ### Phase 6 — Session and content safety (R10) · 45 min
 - Draft autosave: in addition to the 10-second timer, also save **800 ms after the last edit** (debounced) and on `pagehide`. A dead battery then loses at most about 1 second of typing.
 - Call `navigator.storage.persist()` after login so the browser will not delete IndexedDB when storage is low. Show the result in Settings.
-- Save the current section and scroll position with the draft, so the form reopens exactly where the user stopped.
+- Save the current section and scroll position with the draft, so the form reopens exactly where the user stopped. Navigation alone does not create a new draft; its first save requires at least one answer.
 - Keep the token in `localStorage`. On app start, if the token is still valid, go straight to Home without calling the API (cached user + permissions). Check the token in the background. This also makes the app start feel faster.
 
 ### Phase 7 — Performance and caching (R11) · 2 h
